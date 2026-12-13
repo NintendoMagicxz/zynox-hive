@@ -1,0 +1,9 @@
+# ZynoX Hive – autostart på Windows
+
+1. Installer Python 3 fra python.org (huk av «Add Python to PATH»).
+2. Last ned / klon repoet til f.eks. `C:\Users\<deg>\OneDrive\zynox-hive`.
+3. Lag `.env` i rotmappa (kopi av `env`) og fyll inn ekte `ANTHROPIC_API_KEY` og `ZYNOX_PASSWORD`.
+4. Dobbeltklikk `windows\install_autostart.bat`.
+   - Hiven starter nå, og hver gang du logger inn.
+   - Dashboard: http://localhost:7474
+5. Stopp: `windows\stop_hive.bat`. Skru av autostart: `windows\uninstall_autostart.bat`.
