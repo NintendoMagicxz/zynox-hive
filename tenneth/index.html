@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TENNETH.ai · Hive-porten</title>
+<meta name="description" content="TENNETH.ai – porten til ZynoX Hive: Claude og seks AI-agenter, Nintendia, Akkani-musikk og mer.">
+<meta name="theme-color" content="#070b1f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E%3Crect x='-50' y='-50' width='100' height='100' rx='22' fill='%23070b1f'/%3E%3Cg fill='none' stroke='%23E8B84A' stroke-width='3'%3E%3Ccircle r='15'/%3E%3Ccircle cx='15' r='15'/%3E%3Ccircle cx='-15' r='15'/%3E%3Ccircle cx='7.5' cy='13' r='15'/%3E%3Ccircle cx='-7.5' cy='13' r='15'/%3E%3Ccircle cx='7.5' cy='-13' r='15'/%3E%3Ccircle cx='-7.5' cy='-13' r='15'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Mulish:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#070b1f; --navy2:#0e1538; --gold:#E8B84A; --gold2:#f6dc94; --cyan:#7FD3FF;
+    --ink:#e9ecff; --mute:#9aa3cf; --line:rgba(232,184,74,.28); --card:rgba(16,22,58,.62);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;min-height:100vh;background:var(--navy);color:var(--ink);
+    font:16px/1.6 'Mulish','Segoe UI',system-ui,sans-serif;overflow-x:hidden}
+  #sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+  .glow{position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:radial-gradient(ellipse at 20% 10%,rgba(127,211,255,.10),transparent 55%),
+               radial-gradient(ellipse at 80% 85%,rgba(232,184,74,.10),transparent 55%)}
+  main,header,footer,nav{position:relative;z-index:1}
+  a{color:var(--cyan);text-decoration:none}
+  a:hover{color:var(--gold2)}
+  :focus-visible{outline:2px solid var(--cyan);outline-offset:3px;border-radius:6px}
+
+  nav{display:flex;align-items:center;gap:18px;padding:18px clamp(18px,4vw,48px);}
+  .brand{font:700 18px 'Cinzel',Georgia,serif;letter-spacing:.22em;color:var(--gold)}
+  .brand span{color:var(--cyan)}
+  nav .links{margin-left:auto;display:flex;gap:22px;flex-wrap:wrap}
+  nav .links a{color:var(--mute);font-size:14px;letter-spacing:.08em}
+  nav .links a:hover{color:var(--gold2)}
+
+  header{min-height:86vh;display:grid;place-items:center;text-align:center;padding:40px 20px 80px}
+  .fol{width:min(340px,64vw);height:auto;animation:spin 120s linear infinite;filter:drop-shadow(0 0 18px rgba(232,184,74,.35))}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  h1{font:700 clamp(44px,9vw,104px)/1 'Cinzel',Georgia,serif;letter-spacing:.14em;margin:28px 0 10px;
+    background:linear-gradient(180deg,#fff3cf,var(--gold) 55%,#a87a22);-webkit-background-clip:text;background-clip:text;color:transparent}
+  h1 small{font-size:.42em;letter-spacing:.1em;color:var(--cyan);-webkit-text-fill-color:var(--cyan)}
+  .tag{font-size:clamp(16px,2.2vw,21px);color:var(--mute);max-width:640px;margin:0 auto 30px}
+  .tag b{color:var(--ink);font-weight:600}
+  .cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:10px;padding:13px 24px;border-radius:999px;border:1px solid var(--gold);
+    background:rgba(232,184,74,.12);color:var(--gold2);font:700 13px 'Cinzel',Georgia,serif;letter-spacing:.16em;cursor:pointer;transition:.2s}
+  .btn:hover{background:rgba(232,184,74,.25);color:#fff;box-shadow:0 0 24px rgba(232,184,74,.35)}
+  .btn.ghost{border-color:rgba(127,211,255,.6);background:transparent;color:var(--cyan)}
+  .btn.ghost:hover{background:rgba(127,211,255,.12)}
+  .status{margin-top:26px;display:inline-flex;align-items:center;gap:10px;font:13px 'Share Tech Mono',monospace;color:var(--mute);
+    padding:7px 14px;border:1px solid rgba(255,255,255,.08);border-radius:999px;background:rgba(7,11,31,.6)}
+  .dot{width:9px;height:9px;border-radius:50%;background:#666}
+  .dot.on{background:#38f2a0;box-shadow:0 0 10px #38f2a0}
+  .dot.off{background:#ff5d6c;box-shadow:0 0 10px #ff5d6c}
+
+  section{max-width:1120px;margin:0 auto;padding:70px clamp(18px,4vw,40px)}
+  .eyebrow{font:13px 'Share Tech Mono',monospace;letter-spacing:.3em;color:var(--cyan);text-transform:uppercase}
+  h2{font:700 clamp(28px,4vw,42px)/1.15 'Cinzel',Georgia,serif;letter-spacing:.08em;color:var(--gold);margin:8px 0 12px}
+  .lead{color:var(--mute);max-width:680px;margin:0 0 34px}
+
+  .grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+  .card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:.25s;display:flex;flex-direction:column}
+  .card:hover{transform:translateY(-3px);border-color:rgba(232,184,74,.6);box-shadow:0 12px 34px rgba(0,0,0,.4),0 0 24px rgba(232,184,74,.12)}
+  .card .ic{font-size:26px;width:46px;height:46px;display:grid;place-items:center;border-radius:14px;margin-bottom:14px;
+    background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+  .card h3{margin:0 0 4px;font:700 19px 'Cinzel',Georgia,serif;letter-spacing:.08em}
+  .card .role{font:12px 'Share Tech Mono',monospace;letter-spacing:.18em;text-transform:uppercase;margin-bottom:10px}
+  .card p{margin:0 0 16px;color:var(--mute);font-size:15px;flex:1}
+  .card .talk{align-self:flex-start;font:700 11px 'Cinzel',Georgia,serif;letter-spacing:.16em;padding:8px 14px;border-radius:999px;
+    border:1px solid currentColor;background:transparent;cursor:pointer}
+  .card .talk:hover{background:rgba(255,255,255,.07)}
+  .card.claude{grid-column:1/-1;flex-direction:row;gap:22px;align-items:center;
+    background:linear-gradient(120deg,rgba(232,184,74,.16),rgba(16,22,58,.7) 60%)}
+  .card.claude p{margin-bottom:0}
+  .flow{font:13px 'Share Tech Mono',monospace;color:var(--mute);margin:26px 0 0;text-align:center;letter-spacing:.06em}
+  .flow b{font-weight:400}
+
+  .chatbox{display:grid;grid-template-columns:1.2fr 1fr;gap:26px;align-items:start}
+  .steps{counter-reset:s;list-style:none;padding:0;margin:0}
+  .steps li{counter-increment:s;position:relative;padding:0 0 18px 48px;color:var(--mute)}
+  .steps li::before{content:counter(s);position:absolute;left:0;top:-2px;width:32px;height:32px;border-radius:50%;
+    display:grid;place-items:center;border:1px solid var(--gold);color:var(--gold);font:700 14px 'Cinzel',serif}
+  .steps b{color:var(--ink)}
+  code{font:14px 'Share Tech Mono',monospace;color:var(--cyan);background:rgba(127,211,255,.08);padding:2px 7px;border-radius:6px}
+  .note{font-size:14px;color:var(--mute);border-left:2px solid var(--cyan);padding:4px 0 4px 14px;margin-top:8px}
+
+  .links-grid .card{text-decoration:none;color:var(--ink)}
+  .links-grid .card .go{font:12px 'Share Tech Mono',monospace;color:var(--cyan);letter-spacing:.12em}
+  .links-grid .card.local .go{color:var(--gold)}
+
+  footer{text-align:center;padding:50px 20px 70px;color:var(--mute);font-size:14px;border-top:1px solid rgba(232,184,74,.15)}
+  footer .glyphs{font:22px 'Cinzel',serif;letter-spacing:.5em;color:var(--gold);opacity:.8;margin-bottom:8px}
+
+  @media (max-width:760px){
+    .chatbox{grid-template-columns:1fr}
+    .card.claude{flex-direction:column;align-items:flex-start}
+    nav .links{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){.fol{animation:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<div class="glow" aria-hidden="true"></div>
+
+<nav>
+  <div class="brand">TENNETH<span>.ai</span></div>
+  <div class="links">
+    <a href="#hive">Hive</a>
+    <a href="#chat">Chat</a>
+    <a href="#univers">Universet</a>
+  </div>
+</nav>
+
+<header>
+  <div>
+    <svg class="fol" viewBox="-100 -100 200 200" fill="none" stroke="#E8B84A" stroke-width=".8" aria-hidden="true">
+      <circle r="92" stroke="#7FD3FF" stroke-opacity=".5"/>
+      <circle r="88" stroke-opacity=".6"/>
+      <g id="petals"></g>
+      <circle r="4" fill="#E8B84A" stroke="none"/>
+    </svg>
+    <h1>TENNETH<small>.ai</small></h1>
+    <p class="tag">Porten til <b>ZynoX Hive</b>: Claude og seks AI-agenter som jobber som én sverm, med Nintendia, Akkani og TimeGlass rundt seg.</p>
+    <div class="cta">
+      <button class="btn" type="button" data-talk="claude">✦ Snakk med Claude</button>
+      <a class="btn ghost" href="#hive">⬢ Møt agentene</a>
+    </div>
+    <div class="status" id="status" title="Sjekker ZynoX-serveren på denne maskinen">
+      <span class="dot" id="sdot"></span><span id="stext">Ser etter ZynoX Hive…</span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="hive">
+    <div class="eyebrow">ZynoX Hive</div>
+    <h2>Seks agenter, ett svar</h2>
+    <p class="lead">Hver agent har sin jobb. Sammen sliper de en idé fra rå tanke til ferdig innhold, og Judge slipper bare gjennom det beste. Trykk på en agent for å snakke med den alene.</p>
+
+    <div class="grid">
+      <article class="card claude">
+        <div class="ic" style="color:#f4c95d">✦</div>
+        <div style="flex:1">
+          <h3 style="color:#f4c95d">Claude</h3>
+          <div class="role" style="color:#f4c95d">Kjernen · online-motor</div>
+          <p>Hjernen bak svermen når Hive er online. Snakk direkte med Claude, eller send spørsmålet til hele Hive og få alle seks agentene til å svare.</p>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="talk" style="color:#f4c95d" data-talk="claude">Snakk med Claude</button>
+          <button class="talk" style="color:var(--cyan)" data-talk="all">Spør hele Hive</button>
+        </div>
+      </article>
+
+      <article class="card"><div class="ic" style="color:#4fc3f7">🔍</div>
+        <h3 style="color:#4fc3f7">Scout</h3><div class="role" style="color:#4fc3f7">Research</div>
+        <p>Analyserer temaet og finner vinkelen ingen andre har sett.</p>
+        <button class="talk" style="color:#4fc3f7" data-talk="scout">Snakk med Scout</button></article>
+
+      <article class="card"><div class="ic" style="color:#b39ddb">♟</div>
+        <h3 style="color:#b39ddb">Strategist</h3><div class="role" style="color:#b39ddb">Misjonslogikk</div>
+        <p>Bygger planen ut fra Scouts funn: mål, rekkefølge og neste trekk.</p>
+        <button class="talk" style="color:#b39ddb" data-talk="strategist">Snakk med Strategist</button></article>
+
+      <article class="card"><div class="ic" style="color:#00e676">✍</div>
+        <h3 style="color:#00e676">Writer</h3><div class="role" style="color:#00e676">Innhold</div>
+        <p>Skriver selve teksten: innlegg, manus, låttekst eller pitch.</p>
+        <button class="talk" style="color:#00e676" data-talk="writer">Snakk med Writer</button></article>
+
+      <article class="card"><div class="ic" style="color:#ffab40">⚡</div>
+        <h3 style="color:#ffab40">Edge</h3><div class="role" style="color:#ffab40">Skjerping</div>
+        <p>Tar utkastet og gjør det 30 % modigere, kortere og skarpere.</p>
+        <button class="talk" style="color:#ffab40" data-talk="edge">Snakk med Edge</button></article>
+
+      <article class="card"><div class="ic" style="color:#e040fb">🎮</div>
+        <h3 style="color:#e040fb">Nintendo</h3><div class="role" style="color:#e040fb">Identitet</div>
+        <p>Merkevare-agenten. Sørger for at alt høres ut som Tim og NintendoMagicxZ.</p>
+        <button class="talk" style="color:#e040fb" data-talk="nintendo">Snakk med Nintendo</button></article>
+
+      <article class="card"><div class="ic" style="color:#ff6e6e">⚖</div>
+        <h3 style="color:#ff6e6e">Judge</h3><div class="role" style="color:#ff6e6e">Kvalitetsfilter</div>
+        <p>Gir poeng og sier nei. Bare det beste kommer ut av Hive.</p>
+        <button class="talk" style="color:#ff6e6e" data-talk="judge">Snakk med Judge</button></article>
+    </div>
+    <p class="flow"><b style="color:#4fc3f7">Scout</b> → <b style="color:#b39ddb">Strategist</b> → <b style="color:#00e676">Writer</b> → <b style="color:#ffab40">Edge</b> → <b style="color:#e040fb">Nintendo</b> → <b style="color:#ff6e6e">Judge</b></p>
+  </section>
+
+  <section id="chat">
+    <div class="eyebrow">Hive · Chat</div>
+    <h2>Snakk med svermen</h2>
+    <div class="chatbox">
+      <div>
+        <p class="lead" style="margin-bottom:22px">Chatvinduet nede i hjørnet snakker med ZynoX Hive-serveren på din egen PC. API-nøkkelen bor bare der, aldri i nettleseren.</p>
+        <ol class="steps">
+          <li><b>Start Hive</b> på PC-en (autostart gjør det for deg, eller <code>python zynox_server.py</code>).</li>
+          <li><b>Åpne chatten</b> med knappen under eller <code>Ctrl+Shift+K</code>.</li>
+          <li><b>Logg inn</b> med ZynoX-passordet første gang.</li>
+          <li><b>Velg hvem</b> du snakker med i menyen: Claude, hele Hive eller én agent.</li>
+        </ol>
+        <button class="btn" type="button" data-talk="">◆ Åpne Hive Chat</button>
+      </div>
+      <div class="card">
+        <div class="ic" style="color:var(--cyan)">⌘</div>
+        <h3 style="color:var(--cyan)">Kommandoer i chatten</h3>
+        <p><code>/hjelp</code> viser alle kommandoer<br>
+           <code>/status</code> sjekker server og motor<br>
+           <code>/server &lt;url&gt;</code> bytter Hive-adresse</p>
+        <div class="note">Hive kjører på <code>localhost:7474</code>. Fra mobil eller en annen maskin, bruk <code>/server</code> med adressen til PC-en.</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="univers">
+    <div class="eyebrow">Universet</div>
+    <h2>Alt på ett sted</h2>
+    <p class="lead">Nintendia, musikken og verktøyene rundt Hive.</p>
+    <div class="grid links-grid">
+      <a class="card" href="https://nintendia.netlify.app" target="_blank" rel="noopener">
+        <div class="ic">🌐</div><h3 style="color:var(--gold)">Nintendia</h3>
+        <p>Kalkulatoren med den skjulte chatten, kartet og QR-koden.</p><span class="go">nintendia.netlify.app ↗</span></a>
+      <a class="card" href="https://suno.com/playlist/54f2b4c2-2dab-4b90-a6f3-0046a52e3825" target="_blank" rel="noopener">
+        <div class="ic">🌙</div><h3 style="color:var(--gold)">Akkani-musikk</h3>
+        <p>NintendoMagicxZ på Suno: Ahu og Ori, de to månene, og balansen mellom lys og skygge.</p><span class="go">Spilleliste på Suno ↗</span></a>
+      <a class="card" href="https://suno.com/playlist/54f2b4c2-2dab-4b90-a6f3-0046a52e3825" target="_blank" rel="noopener">
+        <div class="ic">⏳</div><h3 style="color:var(--gold)">Dagens låt</h3>
+        <p><b style="color:var(--ink)">Zynox Highway (Zo, Zo, Zo)</b>. Retro synthwave-kjøring over TENNETH, mot TimeGlass-nedtellingen. Ny låt hver morgen.</p><span class="go">Hør i spillelista ↗</span></a>
+      <a class="card local" href="http://localhost:7474/" target="_blank" rel="noopener">
+        <div class="ic">⬢</div><h3 style="color:var(--gold)">ZynoX Dashboard</h3>
+        <p>Hele Hive-panelet med agentkjøringer, logg og status. Kjører på PC-en din.</p><span class="go">localhost:7474 ↗</span></a>
+      <div class="card local">
+        <div class="ic">💧</div><h3 style="color:var(--gold)">Lively Liquid Gold</h3>
+        <p>Levende bakgrunn i flytende gull med perler, Akkani-glyfer og Ω. Ligger i OneDrive under <code>Nintendia\Lively</code>.</p><span class="go">Lively › + › Åpne zip</span></div>
+      <div class="card local">
+        <div class="ic">🚀</div><h3 style="color:var(--gold)">Nintendia HQ Hive</h3>
+        <p>HQ-sidene: Tim Nintendo, Zynox-dashbordet, Arena og Akkani-videoen, klare for Netlify.</p><span class="go">Prosjektfiler › nintendia-hq-hive-netlify</span></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="glyphs">AHU ◐ AKKA ◑ ORI</div>
+  TENNETH.ai · bygget for NintendoMagicxZ · ZynoX Hive
+</footer>
+
+<script>
+  // Flower of Life petals
+  (function(){
+    var g=document.getElementById('petals'), r=30, out='<circle r="'+r+'"/>';
+    for(var ring=1;ring<=2;ring++){
+      for(var i=0;i<6*ring;i++){
+        var a=Math.PI/3*Math.floor(i/ring), b=Math.PI/3*(Math.floor(i/ring)+2), t=(i%ring);
+        var x=r*(ring*Math.cos(a)+t*Math.cos(b)), y=r*(ring*Math.sin(a)+t*Math.sin(b));
+        if(Math.hypot(x,y)<=r*2.01) out+='<circle cx="'+x.toFixed(2)+'" cy="'+y.toFixed(2)+'" r="'+r+'"'+(ring==2?' stroke-opacity=".55"':'')+'/>';
+      }
+    }
+    g.innerHTML=out;
+  })();
+
+  // Starfield
+  (function(){
+    var c=document.getElementById('sky'), x=c.getContext('2d'), stars=[], w, h, dpr=Math.min(window.devicePixelRatio||1,2);
+    var still=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function size(){ w=c.width=innerWidth*dpr; h=c.height=innerHeight*dpr; c.style.width=innerWidth+'px'; c.style.height=innerHeight+'px';
+      stars=[]; var n=Math.round(innerWidth*innerHeight/2600);
+      for(var i=0;i<n;i++) stars.push({x:Math.random()*w,y:Math.random()*h,r:(Math.random()*1.3+.2)*dpr,p:Math.random()*6.28,s:.5+Math.random()*1.5,
+        col:Math.random()<.12?'232,184,74':(Math.random()<.2?'127,211,255':'235,240,255')}); }
+    function draw(t){ x.fillStyle='#070b1f'; x.fillRect(0,0,w,h);
+      var gr=x.createLinearGradient(0,0,0,h); gr.addColorStop(0,'rgba(14,21,56,.0)'); gr.addColorStop(1,'rgba(14,21,56,.8)'); x.fillStyle=gr; x.fillRect(0,0,w,h);
+      for(var i=0;i<stars.length;i++){ var s=stars[i], a=.35+.65*Math.abs(Math.sin(s.p+t/1000*s.s*.6));
+        x.fillStyle='rgba('+s.col+','+a.toFixed(2)+')'; x.beginPath(); x.arc(s.x,s.y,s.r,0,6.28); x.fill(); }
+      if(!still) requestAnimationFrame(draw); }
+    addEventListener('resize',function(){ size(); if(still) draw(0); }); size(); requestAnimationFrame(draw);
+  })();
+
+  // Hive Chat: point at the local ZynoX server and start minimised the first time
+  var HIVE = 'http://localhost:7474';
+  try {
+    if (localStorage.getItem('hiveChat.server') === null) localStorage.setItem('hiveChat.server', JSON.stringify(HIVE));
+    if (localStorage.getItem('hiveChat.min') === null) localStorage.setItem('hiveChat.min', 'true');
+  } catch (e) {}
+
+  function talk(id){
+    var root=document.getElementById('hive-chat');
+    if(!root || !window.HiveChat) return;
+    window.HiveChat.open(); root.classList.remove('min');
+    try { localStorage.setItem('hiveChat.min','false'); } catch(e){}
+    if(id){ var sel=root.querySelector('.hc-sel'); if(sel){ sel.value=id; sel.onchange && sel.onchange(); } }
+    var inp=root.querySelector('.hc-in'); inp && inp.focus();
+  }
+  document.querySelectorAll('[data-talk]').forEach(function(b){ b.addEventListener('click',function(){ talk(b.getAttribute('data-talk')); }); });
+
+  // Status pill
+  (function(){
+    var server; try { server = JSON.parse(localStorage.getItem('hiveChat.server')) || HIVE; } catch(e){ server = HIVE; }
+    var dot=document.getElementById('sdot'), txt=document.getElementById('stext');
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function(){ ctl && ctl.abort(); }, 4000);
+    fetch(server + '/api/status', ctl ? {signal:ctl.signal} : {}).then(function(r){ return r.json(); }).then(function(s){
+      clearTimeout(timer); dot.className='dot on';
+      txt.textContent='ZynoX Hive online · ' + (s.engine || 'klar') + (s.model ? ' · ' + s.model : '');
+    }).catch(function(){
+      clearTimeout(timer); dot.className='dot off';
+      txt.textContent='Hive er ikke startet på denne maskinen';
+    });
+  })();
+</script>
+<script src="hive_chat.js"></script>
+</body>
+</html>
