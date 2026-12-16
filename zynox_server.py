@@ -9,6 +9,13 @@ import os, json, datetime, requests
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 
+# Local PC: read secrets from a .env file next to this script (cloud uses real env vars)
+try:
+    from dotenv import load_dotenv
+    load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+except ImportError:
+    pass
+
 app = Flask(__name__, static_folder=".")
 CORS(app)
 
