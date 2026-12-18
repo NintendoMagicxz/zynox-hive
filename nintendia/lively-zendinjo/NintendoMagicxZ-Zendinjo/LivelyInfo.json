@@ -1,0 +1,14 @@
+{
+  "AppVersion": "1.0.0.0",
+  "Title": "NintendoMagicxZ – Zendinjo",
+  "Thumbnail": "thumbnail.jpg",
+  "Preview": "preview.gif",
+  "Desc": "Zendinjo: Gullungen, Akkani og ZynoXiouS flyr gjennom en Cerebro-matrise med datastrøm, nevrale nettverk og hologram-hjerne. Lett for GPU (Canvas 2D, maks 30 fps).",
+  "Author": "NintendoMagicxZ",
+  "License": "",
+  "Contact": "",
+  "Type": 1,
+  "FileName": "index.html",
+  "Arguments": null,
+  "IsAbsolutePath": false
+}

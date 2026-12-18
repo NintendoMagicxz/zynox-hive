@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nintendia HQ · NintendoMagicxZ</title>
+<meta name="claude:search" content="Nintendia HQ is a homepage hub linking every Nintendia project: ZynoX Hive dashboard and chat, music playlist, games, wallpapers and wallet. It shows whether internet, the local Hive server, Claude and the offline Ollama model are running. Dark navy page with gold and cyan cards.">
+<style>
+  :root { --bg:#070b1e; --card:#0f1631; --line:#223063; --gold:#E8B84A; --cyan:#7FD3FF; --text:#e9ecf7; --dim:#97a1c4; --ok:#5fe39a; --bad:#ff6b6b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Segoe UI, system-ui, sans-serif; color:var(--text);
+    background: radial-gradient(1200px 600px at 20% -10%, #1b2660 0%, transparent 60%),
+                radial-gradient(900px 500px at 110% 10%, #10334d 0%, transparent 55%), var(--bg); min-height:100vh; }
+  header { padding:40px 24px 16px; text-align:center; }
+  h1 { font-family:Cambria, Georgia, serif; font-size:clamp(32px,6vw,56px); margin:0; letter-spacing:2px;
+    background:linear-gradient(90deg,var(--gold),#fff3c4,var(--cyan)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .sub { color:var(--dim); margin-top:6px; }
+  main { max-width:1150px; margin:0 auto; padding:8px 20px 60px; }
+  .status { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:18px 0 28px; }
+  .pill { border:1px solid var(--line); background:var(--card); border-radius:999px; padding:8px 14px; font-size:14px; display:flex; gap:8px; align-items:center; }
+  .dot { width:10px; height:10px; border-radius:50%; background:#666; }
+  .dot.ok { background:var(--ok); box-shadow:0 0 10px var(--ok); } .dot.bad { background:var(--bad); }
+  h2 { font-family:Cambria, Georgia, serif; color:var(--gold); font-weight:600; margin:34px 0 12px; font-size:22px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; }
+  a.card { display:block; text-decoration:none; color:var(--text); background:var(--card); border:1px solid var(--line);
+    border-radius:14px; padding:14px 16px; transition:transform .12s, border-color .12s; }
+  a.card:hover { transform:translateY(-2px); border-color:var(--cyan); }
+  a.card b { display:block; font-size:16px; margin-bottom:4px; }
+  a.card span { color:var(--dim); font-size:13px; }
+  .tag { float:right; font-size:11px; padding:2px 7px; border-radius:6px; border:1px solid var(--line); color:var(--cyan); }
+  .tag.off { color:var(--gold); }
+  details { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 16px; }
+  summary { cursor:pointer; color:var(--cyan); }
+  #alle { columns:3 260px; margin-top:10px; font-size:13px; }
+  #alle a { color:var(--text); display:block; padding:2px 0; text-decoration:none; } #alle a:hover { color:var(--gold); }
+  footer { text-align:center; color:var(--dim); font-size:13px; padding:20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>NINTENDIA HQ</h1>
+  <div class="sub">NintendoMagicxZ · ZynoX Hive · TENNETH · Akkani</div>
+</header>
+<main>
+  <div class="status">
+    <div class="pill"><span class="dot" id="d-net"></span><span id="t-net">Internett…</span></div>
+    <div class="pill"><span class="dot" id="d-hive"></span><span id="t-hive">ZynoX Hive…</span></div>
+    <div class="pill"><span class="dot" id="d-claude"></span><span id="t-claude">Claude i Hive…</span></div>
+    <div class="pill"><span class="dot" id="d-ollama"></span><span id="t-ollama">Ollama (offline)…</span></div>
+  </div>
+
+  <h2>Claude & Hive</h2>
+  <div class="grid">
+    <a class="card" href="http://localhost:7474/" target="_blank"><span class="tag off">PC</span><b>ZynoX Hive Dashboard</b><span>6 agenter: Scout, Strategist, Writer, Edge, Nintendo, Judge</span></a>
+    <a class="card" href="http://localhost:7474/chat" target="_blank"><span class="tag off">PC</span><b>Hive Chat</b><span>Snakk med Claude og Hive-agentene. Bruker Ollama når nettet er borte.</span></a>
+    <a class="card" href="https://claude.ai" target="_blank"><span class="tag">online</span><b>Claude</b><span>claude.ai</span></a>
+    <a class="card" href="nintendia-hq-hive-netlify/index.html"><span class="tag off">offline</span><b>HQ Hive (lokal kopi)</b><span>Nintendia HQ Hive-sidene</span></a>
+    <a class="card" href="nintendia-hq-hive-netlify/tim_nintendo.html"><span class="tag off">offline</span><b>Tim Nintendo</b><span>Nintendo-agenten</span></a>
+    <a class="card" href="hive-chat/hive_chat.html"><span class="tag off">offline</span><b>Hive Chat-widget</b><span>Testside for chatvinduet</span></a>
+  </div>
+
+  <h2>TENNETH & musikk</h2>
+  <div class="grid">
+    <a class="card" href="https://suno.com/playlist/54f2b4c2-2dab-4b90-a6f3-0046a52e3825" target="_blank"><span class="tag">online</span><b>TENNETH på Suno</b><span>Spillelista til NintendoMagicxZ</span></a>
+    <a class="card" href="tenneth-musikkvideo/tenneth-musikkvideo-studio.html"><span class="tag off">offline</span><b>TENNETH Musikkvideo-studio</b><span>Lydreaktive videoer i nettleseren</span></a>
+    <a class="card" href="music/hive-sanger-til-oss.md"><span class="tag off">offline</span><b>Sanger til oss</b><span>6 Hive-sanger</span></a>
+    <a class="card" href="music/akkani-suno-songs.md"><span class="tag off">offline</span><b>Akkani-sangene</b><span>Tekster og Suno-stiler</span></a>
+    <a class="card" href="music/akkani-levende-bakgrunn.html"><span class="tag off">offline</span><b>Akkani levende bakgrunn</b><span>Animert bakgrunn</span></a>
+    <a class="card" href="https://drive.google.com/drive/folders/1dLrOQ58uCnH1mpVHvJOfI9QB_v_UhQae" target="_blank"><span class="tag">online</span><b>Akkani i Google Drive</b><span>Til telefonen</span></a>
+  </div>
+
+  <h2>Spill & verden</h2>
+  <div class="grid">
+    <a class="card" href="nintendia-arena-moba/nintendia-arena.html"><span class="tag off">offline</span><b>Nintendia Arena</b><span>Solgarden mot Kyanspira</span></a>
+    <a class="card" href="tota/index.html"><span class="tag off">offline</span><b>TotA</b><span>MOBA-sim med 10 AI-agenter</span></a>
+    <a class="card" href="tota/lab.html"><span class="tag off">offline</span><b>TotA Lab</b><span>Treningsliga og resultater</span></a>
+    <a class="card" href="nintendia-akkani/akkani.html"><span class="tag off">offline</span><b>Akkani</b><span>Balansen mellom lys og skygge</span></a>
+    <a class="card" href="zynox-wallet/zynox_wallet.html"><span class="tag off">offline</span><b>ZynoX Wallet</b><span>910XMGCXZ og ZNX (Sepolia testnett)</span></a>
+    <a class="card" href="bounty-lingling/lingling-bounty-scroll.html"><span class="tag off">offline</span><b>Bounty-scrolls</b><span>Lingling, Los Pollus, Tony Montana</span></a>
+  </div>
+
+  <h2>Bakgrunner & nett</h2>
+  <div class="grid">
+    <a class="card" href="lively-liquid-gold/NintendoMagicxZ-Liquid-Gold/index.html"><span class="tag off">offline</span><b>Liquid Gold</b><span>Lively-bakgrunn</span></a>
+    <a class="card" href="lively-zendinjo/NintendoMagicxZ-Zendinjo/index.html"><span class="tag off">offline</span><b>Zendinjo</b><span>Lively-bakgrunn med drager</span></a>
+    <a class="card" href="https://nintendia.netlify.app" target="_blank"><span class="tag">online</span><b>nintendia.netlify.app</b><span>Nettsiden</span></a>
+    <a class="card" href="https://github.com/NintendoMagicxz/zynox-hive" target="_blank"><span class="tag">online</span><b>GitHub: zynox-hive</b><span>Kildekoden og alle oppdateringer</span></a>
+  </div>
+
+  <h2>Alt innhold</h2>
+  <details><summary id="alle-sum">Vis alle filer</summary><div id="alle"></div></details>
+</main>
+<footer>Oppdateres automatisk fra GitHub hver time · <span id="upd"></span></footer>
+
+<script src="innhold.js"></script>
+<script>
+  // Lokalt (fil i OneDrive eller via Hive) virker relative lenker. Ellers peker de til Hive på PC-en.
+  const LOCAL = location.protocol === 'file:' || location.port === '7474';
+  if (!LOCAL) document.querySelectorAll('a.card, #alle a').forEach(fix);
+  function fix(a) { const h = a.getAttribute('href'); if (h && !/^[a-z]+:/i.test(h)) a.href = 'http://localhost:7474/nintendia/' + h; a.target = '_blank'; }
+  function set(id, ok, text) { document.getElementById('d-' + id).className = 'dot ' + (ok ? 'ok' : 'bad'); document.getElementById('t-' + id).textContent = text; }
+  // no-cors: svaret kan ikke leses, men et svar betyr at tjenesten kjører.
+  function ping(url) { return fetch(url, { mode: 'no-cors', cache: 'no-store' }).then(() => true, () => false); }
+  async function check() {
+    if (!LOCAL) { set('net', navigator.onLine, navigator.onLine ? 'Internett: på' : 'Internett: av');
+      ['hive','claude','ollama'].forEach(i => set(i, false, document.getElementById('t-'+i).textContent.split(/[:…]/)[0].trim() + ': sjekkes på PC-en'));
+      return; }
+    const net = navigator.onLine;
+    set('net', net, net ? 'Internett: på' : 'Internett: av');
+    let hive = false, claude = false;
+    try { const r = await fetch('/api/status', { cache: 'no-store' }); if (r.ok) { const s = await r.json(); hive = true; claude = !!s.api_key && net; } } catch (e) {}
+    if (!hive) hive = await ping('http://localhost:7474/api/status');
+    if (hive && !claude && location.port !== '7474') claude = net; // kan ikke lese nøkkelstatus fra fil, antar på
+    set('hive', hive, hive ? 'ZynoX Hive: kjører' : 'ZynoX Hive: av');
+    set('claude', claude, claude ? 'Claude i Hive: online' : 'Claude i Hive: av');
+    const ol = await ping('http://localhost:11434');
+    set('ollama', ol, ol ? 'Ollama: klar (offline-AI)' : 'Ollama: av');
+  }
+  check(); setInterval(check, 15000);
+  addEventListener('online', check); addEventListener('offline', check);
+
+  const files = window.NINTENDIA_FILES || [];
+  document.getElementById('alle-sum').textContent = 'Vis alle filer (' + files.length + ')';
+  const box = document.getElementById('alle');
+  files.forEach(f => { const a = document.createElement('a'); a.href = encodeURI(f); if (!LOCAL) fix(a); a.textContent = f; box.appendChild(a); });
+  document.getElementById('upd').textContent = window.NINTENDIA_UPDATED ? 'innhold sist endret ' + window.NINTENDIA_UPDATED : '';
+</script>
+</body>
+</html>
