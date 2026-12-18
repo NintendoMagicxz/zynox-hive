@@ -3,7 +3,7 @@
 Open `zynox_wallet.html` in a browser. No server needed.
 
 ## Hive tokens (off-chain, no real value)
-- **910XMGCXZ** (Nintendia.ai token): every wallet starts with 910 910 910.
+- **910XMGCXZ** (Nintendia.ai token): every wallet starts with 910 910 910 plus a 99 999 million bonus (100 909 910 910 in total).
 - **ZNX**: Hive points for quests and TimeGlass rewards.
 - Ledger lives in the browser's localStorage as a SHA-256 hash chain; import checks the chain.
 

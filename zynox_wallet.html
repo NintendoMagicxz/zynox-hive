@@ -199,7 +199,8 @@ document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
 
 // ───────────────────────── HIVE-LEDGER (ZNX) ─────────────────────────
 const KEY='zynox_wallet_ledger_v2';
-const NTOK='910XMGCXZ', NFILL=910910910;
+const NTOK='910XMGCXZ', NFILL=910910910, NBONUS=99999000000, BONUS_MEMO='+99 999 millioner 910XMGCXZ';
+async function bonusAll(){for(const w of L.wallets){if(!L.tx.some(t=>t.to===w.name&&t.memo===BONUS_MEMO))await addTx('mint','NINTENDIA.AI',w.name,NBONUS,BONUS_MEMO,NTOK);}}
 const COLORS=['#f5c542','#e040fb','#4fc3f7','#7b5ea7','#4caf50','#ff8a65','#80cbc4','#ce93d8'];
 const DEFAULT_WALLETS=['Nintendo','ZynoX','Tenneth','Akkani','Zendinjo','Elohimio','Synergio','Frederinjuo'];
 
@@ -253,14 +254,14 @@ $('btnSend').onclick=async()=>{
 $('btnMint').onclick=async()=>{const a=Math.floor(+$('mAmt').value);if(!(a>0))return toast('Ugyldig beløp');const k=$('mTok').value;await addTx('mint','MYNTVERK',$('mTo').value,a,$('mMemo').value,k);render();toast(`${a} ${k} mintet`);};
 $('btnTick').onclick=async()=>{for(const w of L.wallets)await addTx('mint','TIMEGLASS',w.name,5,'⧗ Timeglasset snudd');render();toast('⧗ +5 ZNX til alle lommebøker');};
 $('btnNew').onclick=async()=>{const n=$('newName').value.trim();if(!n)return;if(L.wallets.some(w=>w.name===n))return toast('Finnes allerede');
-  L.wallets.push({name:n,addr:shortAddr(n),color:COLORS[L.wallets.length%COLORS.length]});await addTx('mint','NINTENDIA.AI',n,NFILL,'Velkomst-fylling 910XMGCXZ',NTOK);$('newName').value='';render();toast('Lommebok '+n+' laget og fylt');};
+  L.wallets.push({name:n,addr:shortAddr(n),color:COLORS[L.wallets.length%COLORS.length]});await addTx('mint','NINTENDIA.AI',n,NFILL,'Velkomst-fylling 910XMGCXZ',NTOK);await bonusAll();$('newName').value='';render();toast('Lommebok '+n+' laget og fylt');};
 $('btnExport').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(L,null,2)],{type:'application/json'}));a.download='zynox-ledger.json';a.click();};
 $('btnImport').onclick=()=>$('fileImp').click();
 $('fileImp').onchange=async e=>{try{const old=L;L=JSON.parse(await e.target.files[0].text());if(!L.wallets||!L.tx||!(await verify())){L=old;return toast('Ugyldig eller tuklet ledger (hash-kjeden stemmer ikke)');}
   localStorage.setItem(KEY,JSON.stringify(L));render();toast('Ledger importert og verifisert ✓');}catch{toast('Kunne ikke lese fila');}};
-$('btnReset').onclick=async()=>{if(!confirm('Slette hele ZNX-ledgeren i denne nettleseren?'))return;await genesis();render();toast('Nullstilt til genesis');};
+$('btnReset').onclick=async()=>{if(!confirm('Slette hele ZNX-ledgeren i denne nettleseren?'))return;await genesis();await bonusAll();render();toast('Nullstilt til genesis');};
 
-(async()=>{ if(!L) await genesis(); else if(!(await verify())) toast('⚠ Ledgeren er endret utenfor appen'); render(); })();
+(async()=>{ if(!L) await genesis(); else if(!(await verify())) toast('⚠ Ledgeren er endret utenfor appen'); await bonusAll(); render(); })();
 
 // ───────────────────────── TESTNETT (SEPOLIA) ─────────────────────────
 const SEPOLIA=11155111n, KS_KEY='zynox_sepolia_keystore_v1', RPC_KEY='zynox_sepolia_rpc';
