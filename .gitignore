@@ -4,3 +4,5 @@ __pycache__/
 *.pyc
 *.log
 zynox_log.json
+.nintendia_version
+nintendia_autoupdate.log
