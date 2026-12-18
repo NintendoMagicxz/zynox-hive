@@ -1,0 +1,9 @@
+{
+  "speed":   {"type":"slider","value":10,"text":"Fart (10 = normal)","max":30,"min":1,"step":1},
+  "fps":     {"type":"slider","value":30,"text":"Maks fps","max":60,"min":10,"step":5},
+  "quality": {"type":"slider","value":50,"text":"Gull-kvalitet % (lavere = lettere)","max":100,"min":25,"step":5},
+  "pearls":  {"type":"slider","value":26,"text":"Perler","max":80,"min":0,"step":1},
+  "gems":    {"type":"slider","value":18,"text":"Edelstener","max":60,"min":0,"step":1},
+  "symbols": {"type":"slider","value":22,"text":"Akkani-tegn og Ω","max":60,"min":0,"step":1},
+  "emblem":  {"type":"checkbox","value":true,"text":"Akkani-emblem i midten"}
+}
