@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<title>TotA – Towers of the Akkani</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --gold:#E8B84A; --cyan:#7FD3FF; --bg:#07090f; --panel:#0e1320; --line:#1f2840; --txt:#d9e2f2; --dim:#7b87a3; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:radial-gradient(circle at 30% 20%, #121a30, var(--bg) 70%); color:var(--txt); font:14px/1.4 "Segoe UI", system-ui, sans-serif; min-height:100vh; }
+  header { display:flex; align-items:center; gap:16px; padding:12px 20px; border-bottom:1px solid var(--line); }
+  h1 { margin:0; font-size:22px; letter-spacing:2px; }
+  h1 .t { color:var(--gold); } h1 .a { color:var(--cyan); }
+  header small { color:var(--dim); }
+  .wrap { display:flex; gap:16px; padding:16px; flex-wrap:wrap; justify-content:center; }
+  canvas { background:#0a0f1a; border:1px solid var(--line); border-radius:10px; box-shadow:0 0 40px #0008; width:min(760px, 94vw); height:auto; aspect-ratio:1; cursor:crosshair; }
+  .side { width:400px; max-width:94vw; display:flex; flex-direction:column; gap:12px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; }
+  .card h3 { margin:0 0 8px; font-size:13px; letter-spacing:1.5px; text-transform:uppercase; color:var(--dim); }
+  .row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  button { background:#18213a; color:var(--txt); border:1px solid #2b3858; border-radius:7px; padding:6px 10px; cursor:pointer; font:inherit; }
+  button:hover { border-color:var(--gold); }
+  button.on { background:var(--gold); color:#1a1300; border-color:var(--gold); font-weight:600; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  td, th { padding:2px 4px; text-align:left; white-space:nowrap; }
+  th { color:var(--dim); font-weight:500; }
+  .sol { color:var(--gold); } .lum { color:var(--cyan); }
+  .score { display:flex; justify-content:space-between; align-items:center; font-size:20px; font-weight:700; }
+  #log { height:130px; overflow:auto; font-size:12px; color:#aab6cf; }
+  #log div { border-bottom:1px solid #151c2e; padding:2px 0; }
+  .bar { height:6px; background:#1b2338; border-radius:3px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:linear-gradient(90deg,var(--gold),var(--cyan)); }
+  .hint { color:var(--dim); font-size:12px; }
+  input[type=number] { width:90px; background:#0a0f1a; color:var(--txt); border:1px solid #2b3858; border-radius:6px; padding:5px; }
+  #banner { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:#000a; font-size:42px; font-weight:800; letter-spacing:3px; text-shadow:0 0 30px currentColor; pointer-events:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="t">To</span><span class="a">t</span><span class="t">A</span></h1>
+  <div><b>Towers of the Akkani</b><br><small>Original MOBA-simulering · 5 mot 5 · 10 AI-er trener mot hverandre · kjører 100 % lokalt</small></div>
+</header>
+<div class="wrap">
+  <canvas id="cv" width="1000" height="1000"></canvas>
+  <div class="side">
+    <div class="card">
+      <div class="score"><span class="sol">SOLARI <span id="ks0">0</span></span><span id="clock" style="font-size:15px;color:var(--dim)">00:00</span><span class="lum"><span id="ks1">0</span> LUMEN</span></div>
+      <div class="bar" style="margin-top:6px"><i id="timebar" style="width:0%"></i></div>
+      <div class="row" style="margin-top:10px">
+        <button id="btnNew">⟳ Ny kamp</button>
+        <button data-sp="1">1×</button><button data-sp="3" class="on">3×</button><button data-sp="10">10×</button><button data-sp="40">40×</button>
+        <button id="btnPause">⏸</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="btnPlay">🎮 Spill selv (SOLARI midt)</button>
+      </div>
+      <div class="hint" id="playHint" style="margin-top:6px;display:none">Høyreklikk = gå / angrip · <b>Q</b> = evne · <b>Space</b> = sentrer · Du styrer helten med gull ring.</div>
+    </div>
+    <div class="card">
+      <h3>Lag – AI-agenter</h3>
+      <table id="sb"></table>
+    </div>
+    <div class="card">
+      <h3>Kamplogg</h3>
+      <div id="log"></div>
+    </div>
+    <div class="card">
+      <h3>AI-trening i nettleseren</h3>
+      <div class="row">
+        <input id="nTrain" type="number" value="200" min="1"> kamper
+        <button id="btnTrain">▶ Tren</button><button id="btnStopTrain">■</button>
+      </div>
+      <div class="bar" style="margin-top:8px"><i id="trainbar" style="width:0%"></i></div>
+      <div class="hint" id="trainInfo" style="margin-top:6px">For full fart: <code>node train.js --forever</code> (alle CPU-kjerner).</div>
+      <table id="lb" style="margin-top:8px"></table>
+      <div class="row" style="margin-top:8px">
+        <button id="btnExport">⬇ Lagre liga (.json)</button>
+        <label><button onclick="document.getElementById('imp').click()">⬆ Last liga</button><input id="imp" type="file" accept=".json" hidden></label>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="banner"></div>
+
+<script src="engine.js"></script>
+<script src="results/league.js" onerror="void 0"></script>
+<script>
+(() => {
+const T = window.TotA;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+const COL = T.TEAM_COLORS;
+const HERO_GLYPH = { vokter:'V', timemage:'T', zynox:'Z', lume:'L', gullsmed:'G', stjerne:'S' };
+
+// ---------- liga (trente AI-er) ----------
+let L = T.createLeague(7);
+function loadLeague(data) {
+  if (!data || !data.agents) return;
+  L.agents = data.agents.map(a => ({ ...a })); L.matches = data.matches || 0; L.round = data.round || 0; L.history = data.history || [];
+  L.rng = T.mulberry32(1234 + L.matches);
+}
+if (window.TOTA_LEAGUE) loadLeague(window.TOTA_LEAGUE);
+try { const s = localStorage.getItem('tota-league'); if (s) { const d = JSON.parse(s); if ((d.matches||0) > L.matches) loadLeague(d); } } catch (e) {}
+function persist() { try { localStorage.setItem('tota-league', JSON.stringify(leagueData())); } catch (e) {} }
+function leagueData() { return { matches: L.matches, round: L.round, agents: L.agents.map(a => ({ ...a, genome: T.roundG(a.genome) })), history: L.history.slice(-200) }; }
+
+// ---------- kamp ----------
+let match, teams, speed = 3, paused = false, playing = false, acc = 0, recorded = false;
+function newMatch() {
+  const r = T.leagueMatch(L, { keepEvents: true, controlled: playing ? { team: 0, slot: 0 } : null });
+  match = r.m; teams = r.teams; recorded = false; $('banner').style.display = 'none';
+  if (playing) { const h = me(); h.agent = 'DU (Nintendo)'; }
+}
+function me() { return match.ents.find(e => e.type === 'hero' && e.team === 0 && e.slot === 0); }
+
+// ---------- tegning ----------
+const S = cv.width / T.SIZE;
+function drawMap() {
+  ctx.fillStyle = '#0a0f1a'; ctx.fillRect(0, 0, cv.width, cv.height);
+  // rutenett
+  ctx.strokeStyle = '#0f1626'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 1000; i += 50) { ctx.beginPath(); ctx.moveTo(i*S,0); ctx.lineTo(i*S,1000*S); ctx.moveTo(0,i*S); ctx.lineTo(1000*S,i*S); ctx.stroke(); }
+  // Tidselva (diagonal)
+  ctx.strokeStyle = 'rgba(127,211,255,0.10)'; ctx.lineWidth = 70*S;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(1000*S, 1000*S); ctx.stroke();
+  ctx.strokeStyle = 'rgba(127,211,255,0.18)'; ctx.lineWidth = 3*S; ctx.setLineDash([12, 14]);
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(1000*S, 1000*S); ctx.stroke(); ctx.setLineDash([]);
+  // lanes
+  for (const ln of T.LANE_NAMES) {
+    const p = T.LANES[ln];
+    ctx.strokeStyle = 'rgba(232,184,74,0.13)'; ctx.lineWidth = 46*S; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); p.forEach((q,i) => i ? ctx.lineTo(q.x*S,q.y*S) : ctx.moveTo(q.x*S,q.y*S)); ctx.stroke();
+    ctx.strokeStyle = 'rgba(232,184,74,0.35)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); p.forEach((q,i) => i ? ctx.lineTo(q.x*S,q.y*S) : ctx.moveTo(q.x*S,q.y*S)); ctx.stroke();
+  }
+  // baser
+  for (let t = 0; t < 2; t++) {
+    const b = T.BASE[t]; const g = ctx.createRadialGradient(b.x*S,b.y*S,5,b.x*S,b.y*S,140*S);
+    g.addColorStop(0, COL[t] + '55'); g.addColorStop(1, 'transparent');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x*S, b.y*S, 140*S, 0, 7); ctx.fill();
+    ctx.strokeStyle = COL[t] + '66'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(b.x*S, b.y*S, 40*S, 0, 7); ctx.stroke();
+  }
+}
+function hpBar(e, w, yOff) {
+  const x = e.x*S - w/2, y = (e.y - yOff)*S;
+  ctx.fillStyle = '#000a'; ctx.fillRect(x, y, w, 4);
+  ctx.fillStyle = e.team ? '#7FD3FF' : '#E8B84A'; ctx.fillRect(x, y, w * Math.max(0, e.hp / e.maxHp), 4);
+  if (e.shield > 0) { ctx.fillStyle = '#fff'; ctx.fillRect(x, y-2, Math.min(w, w * e.shield / e.maxHp), 2); }
+}
+function timeglass(x, y, s, team, frac) {
+  // liten timeglass-form for tårn
+  ctx.fillStyle = '#0a0f1a'; ctx.strokeStyle = COL[team]; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x-s, y-s); ctx.lineTo(x+s, y-s); ctx.lineTo(x-s, y+s); ctx.lineTo(x+s, y+s); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = COL[team];
+  const k = frac * s;
+  ctx.beginPath(); ctx.moveTo(x - k, y + s); ctx.lineTo(x + k, y + s); ctx.lineTo(x, y + s - k); ctx.fill();
+}
+function draw() {
+  drawMap();
+  const now = performance.now() / 1000;
+  for (const e of match.ents) {
+    if (!e.alive) continue;
+    const x = e.x*S, y = e.y*S, c = COL[e.team];
+    if (e.type === 'tower') {
+      ctx.strokeStyle = c + '22'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, e.range*S, 0, 7); ctx.stroke();
+      timeglass(x, y, 13*S, e.team, e.hp / e.maxHp); hpBar(e, 30, 24);
+      if (e.shotAt) { ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(e.shotAt.x*S, e.shotAt.y*S); ctx.stroke(); }
+    } else if (e.type === 'nexus') {
+      const pulse = 1 + Math.sin(now * 3) * 0.06;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(now * 0.4);
+      ctx.fillStyle = c + '33'; ctx.strokeStyle = c; ctx.lineWidth = 3;
+      ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; ctx.lineTo(Math.cos(a)*26*S*pulse, Math.sin(a)*26*S*pulse); } ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore(); timeglass(x, y, 11*S, e.team, e.hp / e.maxHp); hpBar(e, 50, 38);
+      if (e.shotAt) { ctx.strokeStyle = c; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(e.shotAt.x*S, e.shotAt.y*S); ctx.stroke(); }
+    } else if (e.type === 'creep') {
+      ctx.fillStyle = c; ctx.globalAlpha = 0.85;
+      if (e.ranged) { ctx.beginPath(); ctx.moveTo(x, y-6); ctx.lineTo(x+5, y+4); ctx.lineTo(x-5, y+4); ctx.fill(); }
+      else { ctx.beginPath(); ctx.arc(x, y, 4.5*S*1.1, 0, 7); ctx.fill(); }
+      ctx.globalAlpha = 1;
+    }
+  }
+  for (const e of match.ents) {
+    if (e.type !== 'hero' || !e.alive) continue;
+    const x = e.x*S, y = e.y*S, c = COL[e.team];
+    const isMe = playing && e.team === 0 && e.slot === 0;
+    if (e.castFx) {
+      const r = (e.ability.radius || e.ability.range || 60) * S;
+      ctx.strokeStyle = e.castFx.kind === 'heal' ? '#7dffb0' : c; ctx.lineWidth = 3; ctx.globalAlpha = e.castFx.t / 0.4;
+      ctx.beginPath(); ctx.arc(x, y, r * (1.2 - e.castFx.t), 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    const g = ctx.createRadialGradient(x, y, 2, x, y, 22);
+    g.addColorStop(0, c + 'aa'); g.addColorStop(1, 'transparent'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 22, 0, 7); ctx.fill();
+    ctx.fillStyle = '#0a0f1a'; ctx.strokeStyle = isMe ? '#fff' : c; ctx.lineWidth = isMe ? 3 : 2;
+    ctx.beginPath(); ctx.arc(x, y, 11, 0, 7); ctx.fill(); ctx.stroke();
+    if (e.stun > 0) { ctx.strokeStyle = '#fff'; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.arc(x, y, 15, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+    ctx.fillStyle = c; ctx.font = 'bold 12px Segoe UI, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(HERO_GLYPH[e.hid], x, y + 1);
+    ctx.font = '10px Segoe UI, sans-serif'; ctx.fillStyle = '#cfd8ea';
+    ctx.fillText(`${e.agent.replace('.ai','')} ${e.level}`, x, y + 22);
+    hpBar(e, 28, 20);
+  }
+  // timeglass-klokke i hjørnet
+  const frac = Math.min(1, match.t / 1800);
+  const cx = 960, cy = 960;
+  ctx.save(); ctx.globalAlpha = 0.9; ctx.strokeStyle = '#E8B84A'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(cx-18, cy-26); ctx.lineTo(cx+18, cy-26); ctx.lineTo(cx-18, cy+26); ctx.lineTo(cx+18, cy+26); ctx.closePath(); ctx.stroke();
+  ctx.fillStyle = '#E8B84A'; const top = (1-frac)*18, bot = frac*18;
+  ctx.beginPath(); ctx.moveTo(cx-top, cy-26+ (18-top)*26/18); ctx.lineTo(cx+top, cy-26+(18-top)*26/18); ctx.lineTo(cx, cy); ctx.fill();
+  ctx.fillStyle = '#7FD3FF'; ctx.beginPath(); ctx.moveTo(cx-bot, cy+26); ctx.lineTo(cx+bot, cy+26); ctx.lineTo(cx, cy+26-bot*26/18); ctx.fill();
+  ctx.restore();
+}
+
+// ---------- UI ----------
+function fmt(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0'); }
+const HNAME = id => T.HEROES[id].name;
+let lastUi = 0;
+function ui() {
+  $('ks0').textContent = match.stats[0].kills; $('ks1').textContent = match.stats[1].kills;
+  $('clock').textContent = fmt(match.t); $('timebar').style.width = (100 * Math.min(1, match.t / 1800)) + '%';
+  let html = '<tr><th>AI</th><th>Helt</th><th>Lv</th><th>K/D</th><th>Gull</th></tr>';
+  for (let t = 0; t < 2; t++) {
+    for (const h of match.ents.filter(e => e.type === 'hero' && e.team === t)) {
+      html += `<tr class="${t ? 'lum' : 'sol'}"><td>${h.agent}${h.alive ? '' : ' 💀' + Math.ceil(h.respawn)}</td><td>${HNAME(h.hid)}</td><td>${h.level}</td><td>${h.kills}/${h.deaths}</td><td>${Math.round(h.gold)}</td></tr>`;
+    }
+    if (!t) html += '<tr><td colspan=5 style="height:6px"></td></tr>';
+  }
+  $('sb').innerHTML = html;
+  $('log').innerHTML = match.events.slice().reverse().map(e => `<div><span style="color:#56617d">${fmt(e.t)}</span> ${e.msg}</div>`).join('');
+}
+function leaderboard() {
+  const rows = L.agents.slice().sort((a, b) => b.elo - a.elo).map((a, i) =>
+    `<tr><td>${i + 1}.</td><td>${a.name}</td><td>${Math.round(a.elo)}</td><td>${a.games ? (100 * a.wins / a.games).toFixed(0) : 0}%</td><td>gen ${a.gen}</td></tr>`).join('');
+  $('lb').innerHTML = `<tr><th></th><th>Agent</th><th>Elo</th><th>Seier</th><th></th></tr>${rows}`;
+  $('trainInfo').innerHTML = `${L.matches} kamper spilt i ligaen. For full fart: <code>node train.js --forever</code>`;
+}
+
+function loop(ts) {
+  if (!paused && !match.over) {
+    acc += speed;
+    while (acc >= 1 && !match.over) { match.step(); acc -= 1; }
+  }
+  if (match.over && !recorded) {
+    recorded = true;
+    if (!playing) { T.leagueRecord(L, teams, match.winner); if (L.matches % 20 === 0) T.leagueEvolve(L); persist(); leaderboard(); }
+    const b = $('banner'); b.style.display = 'flex'; b.style.color = COL[match.winner]; b.textContent = `${T.TEAM_NAMES[match.winner]} VINNER`;
+    setTimeout(() => { if (match.over) newMatch(); }, 4000);
+  }
+  draw();
+  if (ts - lastUi > 250) { ui(); lastUi = ts; }
+  requestAnimationFrame(loop);
+}
+
+// kontroller
+document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { speed = +b.dataset.sp; document.querySelectorAll('[data-sp]').forEach(x => x.classList.toggle('on', x === b)); });
+$('btnNew').onclick = newMatch;
+$('btnPause').onclick = () => { paused = !paused; $('btnPause').textContent = paused ? '▶' : '⏸'; };
+$('btnPlay').onclick = () => {
+  playing = !playing; $('btnPlay').classList.toggle('on', playing); $('playHint').style.display = playing ? 'block' : 'none';
+  if (playing) { speed = 1; document.querySelectorAll('[data-sp]').forEach(x => x.classList.toggle('on', x.dataset.sp === '1')); }
+  newMatch();
+};
+function worldPos(ev) { const r = cv.getBoundingClientRect(); return { x: (ev.clientX - r.left) / r.width * T.SIZE, y: (ev.clientY - r.top) / r.height * T.SIZE }; }
+cv.addEventListener('contextmenu', ev => {
+  ev.preventDefault(); if (!playing) return;
+  const h = me(); if (!h || !h.alive) return;
+  const p = worldPos(ev);
+  const tgt = match.ents.filter(o => o.alive && o.team !== 0 && T.dist(o, p) < 22).sort((a, b) => T.dist(a, p) - T.dist(b, p))[0];
+  h.cmd = tgt ? { kind: 'attack', id: tgt.id } : { kind: 'move', x: p.x, y: p.y };
+});
+window.addEventListener('keydown', ev => {
+  if (!playing) return; const h = me(); if (!h || !h.alive) return;
+  if (ev.key === 'q' || ev.key === 'Q') match.playerCast(h);
+});
+
+// trening i nettleseren
+let trainLeft = 0, trainTotal = 0;
+function trainChunk() {
+  if (trainLeft <= 0) { $('btnTrain').classList.remove('on'); persist(); leaderboard(); return; }
+  const t0 = performance.now();
+  while (trainLeft > 0 && performance.now() - t0 < 40) {
+    const r = T.leagueMatch(L); r.m.runToEnd(); T.leagueRecord(L, r.teams, r.m.winner);
+    if (L.matches % 20 === 0) T.leagueEvolve(L);
+    trainLeft--;
+  }
+  $('trainbar').style.width = (100 * (1 - trainLeft / trainTotal)) + '%';
+  leaderboard();
+  setTimeout(trainChunk, 0);
+}
+$('btnTrain').onclick = () => { trainTotal = trainLeft = Math.max(1, +$('nTrain').value || 1); $('btnTrain').classList.add('on'); trainChunk(); };
+$('btnStopTrain').onclick = () => { trainLeft = 0; };
+$('btnExport').onclick = () => {
+  const blob = new Blob([JSON.stringify(leagueData(), null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'league.json'; a.click();
+};
+$('imp').onchange = ev => { const f = ev.target.files[0]; if (!f) return; f.text().then(t => { loadLeague(JSON.parse(t)); persist(); leaderboard(); newMatch(); }); };
+
+newMatch(); leaderboard(); requestAnimationFrame(loop);
+window.__tota = { get match() { return match; }, L };
+})();
+</script>
+</body>
+</html>

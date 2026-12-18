@@ -101,6 +101,11 @@ def send_telegram(text):
 def index():
     return send_from_directory(".", "zynox_dashboard.html")
 
+@app.route("/nintendia/")
+@app.route("/nintendia/<path:path>")
+def nintendia_home(path="index.html"):
+    return send_from_directory("nintendia", path)
+
 @app.route("/api/status")
 def status():
     return jsonify({"online": True, "api_key": bool(CLAUDE_API_KEY), "telegram": bool(TG_TOKEN and TG_CHAT), "zapier": bool(ZAPIER_URL), "engine": "Claude API" if CLAUDE_API_KEY else "No API key", "version": "2.1-cloud"})

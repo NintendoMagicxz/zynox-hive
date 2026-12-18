@@ -1,0 +1,12 @@
+TotA – AI-liga etter 2400 kamper
+
+ 1. Akkanio.ai         Elo  1259   seire   1255/2400   (52.3%)  gen 1
+ 2. ZynoXiouS.ai       Elo  1181   seire   1201/2400   (50.0%)  gen 14
+ 3. Zendinjo.ai        Elo  1060   seire   1155/2400   (48.1%)  gen 23
+ 4. Timerinjiouia.ai   Elo  1030   seire   1230/2400   (51.3%)  gen 16
+ 5. TENNETH.ai         Elo   959   seire   1213/2400   (50.5%)  gen 2
+ 6. Synergio.ai        Elo   959   seire   1266/2400   (52.8%)  gen 1
+ 7. Nintendia.ai       Elo   947   seire   1186/2400   (49.4%)  gen 4
+ 8. Frederinjuo.ai     Elo   922   seire   1181/2400   (49.2%)  gen 10
+ 9. Balansio.ai        Elo   883   seire   1180/2400   (49.2%)  gen 12
+10. Elohimio.ai        Elo   800   seire   1133/2400   (47.2%)  gen 37
