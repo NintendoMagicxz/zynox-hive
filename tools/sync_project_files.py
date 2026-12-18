@@ -31,6 +31,23 @@ for root, dirs, files in os.walk(SRC):
         shutil.copy2(src, dst)
         changed.append(rel)
 
+# Always rebuild the file list the homepage (nintendia/index.html) reads.
+import json, time
+items = []
+for root, dirs, files in os.walk(DST):
+    dirs.sort()
+    for name in sorted(files):
+        rel = os.path.relpath(os.path.join(root, name), DST).replace(os.sep, "/")
+        if rel in ("index.html", "innhold.js", "README.md"):
+            continue
+        items.append(rel)
+listing = os.path.join(DST, "innhold.js")
+if changed or not os.path.exists(listing):
+  with open(listing, "w", encoding="utf-8") as f:
+    f.write("// Laget automatisk av tools/sync_project_files.py\n")
+    f.write("window.NINTENDIA_FILES = " + json.dumps(items, ensure_ascii=False, indent=0) + ";\n")
+    f.write("window.NINTENDIA_UPDATED = " + json.dumps(time.strftime("%Y-%m-%d")) + ";\n")
+
 for rel in changed:
     print(rel)
 print(f"{len(changed)} file(s) updated", file=sys.stderr)
