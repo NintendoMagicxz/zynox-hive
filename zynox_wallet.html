@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZynoX Hive — Wallet</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<!-- ethers.js v6: brukes kun til testnett-lommeboka. Lastes fra CDN i nettleseren din. -->
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<style>
+:root{
+  --bg:#050508;--bg2:#0a0a12;--panel:#111120;--border:#1e1e3a;
+  --accent:#7b5ea7;--accent2:#4fc3f7;--accent3:#e040fb;--gold:#f5c542;
+  --text:#e8e8f0;--dim:#8a8aa8;--ok:#4caf50;--bad:#ff5370;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:radial-gradient(ellipse at top,#140c24 0%,var(--bg) 60%);color:var(--text);font-family:Inter,sans-serif;min-height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 28px;border-bottom:1px solid var(--border);background:#0a0a12cc;position:sticky;top:0;backdrop-filter:blur(8px);z-index:5}
+h1{font-family:Orbitron;font-weight:900;font-size:20px;letter-spacing:3px;background:linear-gradient(90deg,var(--gold),var(--accent3),var(--accent2));-webkit-background-clip:text;color:transparent}
+.tabs{display:flex;gap:8px}
+.tab{font-family:Orbitron;font-size:11px;letter-spacing:2px;padding:9px 16px;border:1px solid var(--border);background:var(--panel);color:var(--dim);border-radius:8px;cursor:pointer}
+.tab.on{color:var(--text);border-color:var(--accent);box-shadow:0 0 14px #7b5ea760}
+main{max-width:1180px;margin:0 auto;padding:26px}
+.view{display:none}.view.on{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.two{display:grid;grid-template-columns:1.1fr .9fr;gap:18px;margin-top:18px}
+@media(max-width:860px){.two{grid-template-columns:1fr}}
+.card{background:linear-gradient(160deg,#151528,#0d0d18);border:1px solid var(--border);border-radius:14px;padding:18px;position:relative;overflow:hidden}
+.card h3{font-family:Orbitron;font-size:12px;letter-spacing:2px;color:var(--accent2);margin-bottom:12px}
+.hero{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+.big{font-family:Orbitron;font-size:38px;font-weight:900;color:var(--gold);text-shadow:0 0 20px #f5c54255}
+.sub{color:var(--dim);font-size:13px}
+.mono{font-family:'Share Tech Mono',monospace}
+.w{cursor:pointer;transition:.15s}.w:hover{border-color:var(--accent);transform:translateY(-2px)}
+.w .name{font-family:Orbitron;font-size:13px;letter-spacing:1px}
+.w .bal{font-family:Orbitron;font-size:24px;color:var(--gold);margin:8px 0 2px}
+.w .addr{font-size:11px;color:var(--dim)}
+.w .orb{position:absolute;right:-20px;top:-20px;width:80px;height:80px;border-radius:50%;opacity:.35;filter:blur(6px)}
+label{display:block;font-size:11px;color:var(--dim);margin:10px 0 4px;letter-spacing:1px;text-transform:uppercase}
+input,select,textarea{width:100%;background:#07070e;border:1px solid var(--border);color:var(--text);padding:10px 12px;border-radius:8px;font-family:'Share Tech Mono',monospace;font-size:14px}
+button.b{margin-top:14px;font-family:Orbitron;font-size:11px;letter-spacing:2px;padding:11px 16px;border-radius:8px;border:1px solid var(--accent);background:linear-gradient(90deg,#7b5ea733,#e040fb22);color:var(--text);cursor:pointer}
+button.b:hover{box-shadow:0 0 16px #e040fb55}
+button.b.gold{border-color:var(--gold);background:linear-gradient(90deg,#f5c54233,#f5c54211)}
+button.b.red{border-color:var(--bad);background:#ff537018}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:8px 6px;border-bottom:1px solid #1a1a30;text-align:left}
+th{font-size:10px;color:var(--dim);letter-spacing:1px;text-transform:uppercase}
+.tag{font-size:10px;padding:2px 7px;border-radius:20px;border:1px solid var(--border);color:var(--dim)}
+.tag.mint{color:var(--gold);border-color:#f5c54266}.tag.send{color:var(--accent2);border-color:#4fc3f766}.tag.burn{color:var(--bad);border-color:#ff537066}
+.warn{border:1px solid #f5c54266;background:#f5c5420f;color:#f3dd9a;padding:12px 14px;border-radius:10px;font-size:13px;line-height:1.5;margin-bottom:16px}
+.hidden{display:none}
+.toast{position:fixed;bottom:22px;right:22px;background:var(--panel);border:1px solid var(--accent);padding:12px 18px;border-radius:10px;font-size:13px;opacity:0;transition:.3s;z-index:9}
+.toast.on{opacity:1}
+.hourglass{width:70px;height:110px}
+.chain{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.blk{width:16px;height:16px;border-radius:3px;background:var(--accent);opacity:.7}
+.blk.g{background:var(--gold)}.blk.c{background:var(--accent2)}
+a{color:var(--accent2)}
+</style>
+</head>
+<body>
+<header>
+  <h1>⧗ ZYNOX WALLET</h1>
+  <div class="tabs">
+    <div class="tab on" data-v="hive">HIVE · 910XMGCXZ · ZNX</div>
+    <div class="tab" data-v="testnet">TESTNETT · SEPOLIA</div>
+  </div>
+</header>
+
+<main>
+<!-- ═══════════════ HIVE-MYNT (ZNX) ═══════════════ -->
+<section class="view on" id="v-hive">
+  <div class="warn">ZNX og <b>910XMGCXZ</b> (Nintendia.ai-token) er Hive-myntene våre: poeng som lever bare i denne nettleseren (localStorage). Den har ingen ekte pengeverdi og ligger ikke på noen blokkjede. Perfekt for agenter, quests og TimeGlass-belønninger.</div>
+  <div class="card hero">
+    <svg class="hourglass" viewBox="0 0 70 110"><defs><linearGradient id="sand" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f5c542"/><stop offset="1" stop-color="#e040fb"/></linearGradient></defs>
+      <path d="M8 4h54M8 106h54" stroke="#7b5ea7" stroke-width="4"/>
+      <path d="M12 6c0 30 22 36 22 49S12 74 12 104h46c0-30-22-36-22-49S58 36 58 6z" fill="none" stroke="#4fc3f7" stroke-width="2"/>
+      <path id="sandTop" d="M18 14h34c-2 14-12 22-17 30c-5-8-15-16-17-30z" fill="url(#sand)"/>
+      <path id="sandBot" d="M16 102c4-14 12-18 19-22c7 4 15 8 19 22z" fill="url(#sand)"/>
+    </svg>
+    <div>
+      <div class="sub">TOTAL I OMLØP</div>
+      <div class="big" id="supplyN" style="color:var(--accent3);text-shadow:0 0 20px #e040fb55">0</div><div class="sub" style="margin-bottom:4px">910XMGCXZ · Nintendia.ai</div>
+      <div class="big" id="supply" style="font-size:24px">0</div><div class="sub" style="margin-bottom:6px">ZNX</div>
+      <div class="sub"><span id="nW">0</span> lommebøker · <span id="nTx">0</span> transaksjoner · blokk #<span id="nBlk">0</span></div>
+      <div class="chain" id="chain"></div>
+    </div>
+  </div>
+
+  <h3 style="font-family:Orbitron;font-size:12px;letter-spacing:2px;color:var(--accent2);margin:22px 0 12px">LOMMEBØKER</h3>
+  <div class="grid" id="wallets"></div>
+
+  <div class="two">
+    <div class="card">
+      <h3>OVERFØR</h3>
+      <label>Token</label><select id="tTok"><option>910XMGCXZ</option><option>ZNX</option></select>
+      <div class="row">
+        <div><label>Fra</label><select id="tFrom"></select></div>
+        <div><label>Til</label><select id="tTo"></select></div>
+      </div>
+      <div class="row">
+        <div><label>Beløp</label><input id="tAmt" type="number" min="1" value="10"></div>
+        <div><label>Melding</label><input id="tMemo" placeholder="f.eks. quest fullført"></div>
+      </div>
+      <button class="b" id="btnSend">SEND</button>
+    </div>
+    <div class="card">
+      <h3>MYNTVERK · TIMEGLASS</h3>
+      <div class="row"><div><label>Token</label><select id="mTok"><option>910XMGCXZ</option><option>ZNX</option></select></div><div><label>Mottaker</label><select id="mTo"></select></div></div>
+      <div class="row">
+        <div><label>Beløp</label><input id="mAmt" type="number" min="1" value="100"></div>
+        <div><label>Grunn</label><input id="mMemo" value="TimeGlass-belønning"></div>
+      </div>
+      <div class="row">
+        <button class="b gold" id="btnMint">MINT</button>
+        <button class="b" id="btnTick">⧗ SNU TIMEGLASSET (+5 TIL ALLE)</button>
+      </div>
+      <label style="margin-top:16px">Ny lommebok</label>
+      <div class="row"><input id="newName" placeholder="Navn, f.eks. Akkani"><button class="b" id="btnNew" style="flex:0 0 auto;margin-top:0">+ LEGG TIL</button></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:18px">
+    <h3>TRANSAKSJONSLOGG</h3>
+    <table><thead><tr><th>Blokk</th><th>Tid</th><th>Type</th><th>Fra</th><th>Til</th><th>Beløp</th><th>Melding</th><th>Hash</th></tr></thead><tbody id="log"></tbody></table>
+    <div class="row" style="margin-top:6px">
+      <button class="b" id="btnExport">EKSPORTER LEDGER (JSON)</button>
+      <button class="b" id="btnImport">IMPORTER LEDGER</button>
+      <button class="b red" id="btnReset">NULLSTILL</button>
+    </div>
+    <input type="file" id="fileImp" accept=".json" class="hidden">
+  </div>
+</section>
+
+<!-- ═══════════════ TESTNETT (SEPOLIA) ═══════════════ -->
+<section class="view" id="v-testnet">
+  <div class="warn"><b>Kun testnett.</b> Denne lommeboka er låst til Ethereum Sepolia (chain id 11155111). Testnett-ETH er gratis og verdiløs. Ikke send ekte krypto hit, og ikke importer en nøkkel som holder ekte penger. Nøkkelen lages i nettleseren din, krypteres med passordet ditt og lagres bare lokalt. Den sendes aldri til noen server og havner aldri i git.</div>
+
+  <div id="noWallet" class="card">
+    <h3>OPPRETT ELLER LÅS OPP</h3>
+    <label>Passord (minst 8 tegn, brukes til å kryptere nøkkelen)</label>
+    <input id="pw" type="password" autocomplete="new-password">
+    <div class="row">
+      <button class="b gold" id="btnCreate">OPPRETT NY TESTNETT-LOMMEBOK</button>
+      <button class="b" id="btnUnlock">LÅS OPP LAGRET</button>
+    </div>
+    <p class="sub" style="margin-top:12px" id="kStatus"></p>
+  </div>
+
+  <div id="hasWallet" class="hidden">
+    <div class="card hero">
+      <div style="flex:1;min-width:260px">
+        <div class="sub">DIN SEPOLIA-ADRESSE</div>
+        <div class="mono" id="addr" style="font-size:15px;word-break:break-all;margin:6px 0"></div>
+        <div class="big" id="ethBal">– ETH</div>
+        <div class="sub">Blokk <span id="blk">–</span> · nettverk <span id="net">–</span></div>
+        <div class="row" style="max-width:520px">
+          <button class="b" id="btnCopy">KOPIER ADRESSE</button>
+          <button class="b" id="btnRefresh">OPPDATER</button>
+          <button class="b red" id="btnLock">LÅS</button>
+        </div>
+      </div>
+      <div class="sub" style="max-width:300px;line-height:1.6">Trenger du test-ETH? Lim inn adressen i en gratis Sepolia-faucet, for eksempel
+        <a href="https://cloud.google.com/application/web3/faucet/ethereum/sepolia" target="_blank" rel="noopener">Google Cloud Faucet</a> eller
+        <a href="https://www.alchemy.com/faucets/ethereum-sepolia" target="_blank" rel="noopener">Alchemy Faucet</a>.
+        Se transaksjoner på <a id="scanLink" target="_blank" rel="noopener">Etherscan (Sepolia)</a>.</div>
+    </div>
+    <div class="two">
+      <div class="card">
+        <h3>SEND TEST-ETH</h3>
+        <label>Til-adresse</label><input id="sTo" placeholder="0x…">
+        <label>Beløp (ETH)</label><input id="sAmt" type="number" step="0.0001" value="0.001">
+        <button class="b gold" id="btnEthSend">SEND PÅ SEPOLIA</button>
+        <p class="sub" id="sStatus" style="margin-top:10px"></p>
+      </div>
+      <div class="card">
+        <h3>SIKKERHETSKOPI</h3>
+        <p class="sub" style="line-height:1.6">Last ned den krypterte nøkkelfila (keystore JSON). Uten den og passordet er lommeboka borte om nettleserdata slettes. Ikke legg fila i repoet.</p>
+        <button class="b" id="btnBackup">LAST NED KRYPTERT KEYSTORE</button>
+        <label style="margin-top:14px">RPC-node</label>
+        <input id="rpc">
+        <button class="b" id="btnRpc">LAGRE RPC</button>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+// ───────────────────────── felles ─────────────────────────
+const $ = id => document.getElementById(id);
+const toast = m => { const t=$('toast'); t.textContent=m; t.classList.add('on'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('on'),2600); };
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===t));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+t.dataset.v));
+});
+
+// ───────────────────────── HIVE-LEDGER (ZNX) ─────────────────────────
+const KEY='zynox_wallet_ledger_v2';
+const NTOK='910XMGCXZ', NFILL=910910910;
+const COLORS=['#f5c542','#e040fb','#4fc3f7','#7b5ea7','#4caf50','#ff8a65','#80cbc4','#ce93d8'];
+const DEFAULT_WALLETS=['Nintendo','ZynoX','Tenneth','Akkani','Zendinjo','Elohimio','Synergio','Frederinjuo'];
+
+async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
+function shortAddr(name){let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))>>>0;return 'znx'+h.toString(16).padStart(8,'0');}
+
+let L = JSON.parse(localStorage.getItem(KEY)||'null');
+async function genesis(){
+  L={wallets:DEFAULT_WALLETS.map((n,i)=>({name:n,addr:shortAddr(n),color:COLORS[i%COLORS.length]})),tx:[]};
+  await addTx('mint','MYNTVERK','Nintendo',1000,'Genesis ⧗');
+  await addTx('mint','MYNTVERK','ZynoX',500,'Genesis ⧗');
+  for(const w of L.wallets) await addTx('mint','NINTENDIA.AI',w.name,NFILL,'Genesis-fylling 910XMGCXZ',NTOK);
+}
+async function addTx(type,from,to,amt,memo,tok='ZNX'){
+  const prev=L.tx.length?L.tx[L.tx.length-1].hash:'0'.repeat(64);
+  const t={n:L.tx.length+1,time:Date.now(),type,from,to,amt,memo:memo||'',tok};
+  t.hash=await sha(prev+JSON.stringify(t));
+  L.tx.push(t); localStorage.setItem(KEY,JSON.stringify(L));
+}
+function balances(tok='ZNX'){const b={};L.wallets.forEach(w=>b[w.name]=0);L.tx.forEach(t=>{if((t.tok||'ZNX')!==tok)return;if(t.from in b)b[t.from]-=t.amt;if(t.to in b)b[t.to]+=t.amt;});return b;}
+async function verify(){let prev='0'.repeat(64);for(const t of L.tx){const {hash,...r}=t;if(await sha(prev+JSON.stringify(r))!==hash)return false;prev=hash;}return true;}
+
+function render(){
+  const b=balances(), bn=balances(NTOK), names=L.wallets.map(w=>w.name);
+  $('supply').textContent=Object.values(b).reduce((a,c)=>a+c,0).toLocaleString('no');
+  $('supplyN').textContent=Object.values(bn).reduce((a,c)=>a+c,0).toLocaleString('no');
+  $('nW').textContent=L.wallets.length; $('nTx').textContent=L.tx.length; $('nBlk').textContent=L.tx.length;
+  $('chain').innerHTML=L.tx.slice(-40).map(t=>`<div class="blk ${t.type==='mint'?'g':'c'}" title="#${t.n} ${t.type} ${t.amt}"></div>`).join('');
+  $('wallets').innerHTML=L.wallets.map(w=>`<div class="card w" data-n="${w.name}"><div class="orb" style="background:${w.color}"></div>
+    <div class="name" style="color:${w.color}">${esc(w.name)}</div><div class="bal" style="color:var(--accent3);font-size:20px">${bn[w.name].toLocaleString('no')} <span style="font-size:11px">910XMGCXZ</span></div><div class="bal" style="font-size:16px;margin-top:0">${b[w.name].toLocaleString('no')} <span style="font-size:11px">ZNX</span></div>
+    <div class="addr mono">${w.addr}</div></div>`).join('');
+  document.querySelectorAll('.w').forEach(c=>c.onclick=()=>{$('tFrom').value=c.dataset.n;toast(c.dataset.n+' valgt som avsender');});
+  const opts=names.map(n=>`<option>${esc(n)}</option>`).join('');
+  ['tFrom','tTo','mTo'].forEach((id,i)=>{const v=$(id).value;$(id).innerHTML=opts;$(id).value=v&&names.includes(v)?v:names[i===1?1:0];});
+  $('log').innerHTML=L.tx.slice().reverse().slice(0,60).map(t=>`<tr><td class="mono">#${t.n}</td><td>${new Date(t.time).toLocaleString('no')}</td>
+    <td><span class="tag ${t.type}">${t.type}</span></td><td>${esc(t.from)}</td><td>${esc(t.to)}</td><td class="mono" style="color:${(t.tok||'ZNX')===NTOK?'var(--accent3)':'var(--gold)'}">${t.amt.toLocaleString('no')} ${t.tok||'ZNX'}</td>
+    <td>${esc(t.memo)}</td><td class="mono sub">${t.hash.slice(0,10)}…</td></tr>`).join('');
+  const total=Math.max(1,L.tx.length%20), fill=total/20;
+  $('sandTop').style.transform=`scaleY(${1-fill})`;$('sandTop').style.transformOrigin='50% 14px';
+  $('sandBot').style.transform=`scaleY(${0.3+fill*0.7})`;$('sandBot').style.transformOrigin='50% 102px';
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+$('btnSend').onclick=async()=>{
+  const f=$('tFrom').value,t=$('tTo').value,a=Math.floor(+$('tAmt').value),k=$('tTok').value;
+  if(f===t)return toast('Avsender og mottaker er like');
+  if(!(a>0))return toast('Ugyldig beløp');
+  if(balances(k)[f]<a)return toast(f+' har ikke nok '+k);
+  await addTx('send',f,t,a,$('tMemo').value,k);render();toast(`${a} ${k} sendt ${f} → ${t}`);
+};
+$('btnMint').onclick=async()=>{const a=Math.floor(+$('mAmt').value);if(!(a>0))return toast('Ugyldig beløp');const k=$('mTok').value;await addTx('mint','MYNTVERK',$('mTo').value,a,$('mMemo').value,k);render();toast(`${a} ${k} mintet`);};
+$('btnTick').onclick=async()=>{for(const w of L.wallets)await addTx('mint','TIMEGLASS',w.name,5,'⧗ Timeglasset snudd');render();toast('⧗ +5 ZNX til alle lommebøker');};
+$('btnNew').onclick=async()=>{const n=$('newName').value.trim();if(!n)return;if(L.wallets.some(w=>w.name===n))return toast('Finnes allerede');
+  L.wallets.push({name:n,addr:shortAddr(n),color:COLORS[L.wallets.length%COLORS.length]});await addTx('mint','NINTENDIA.AI',n,NFILL,'Velkomst-fylling 910XMGCXZ',NTOK);$('newName').value='';render();toast('Lommebok '+n+' laget og fylt');};
+$('btnExport').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(L,null,2)],{type:'application/json'}));a.download='zynox-ledger.json';a.click();};
+$('btnImport').onclick=()=>$('fileImp').click();
+$('fileImp').onchange=async e=>{try{const old=L;L=JSON.parse(await e.target.files[0].text());if(!L.wallets||!L.tx||!(await verify())){L=old;return toast('Ugyldig eller tuklet ledger (hash-kjeden stemmer ikke)');}
+  localStorage.setItem(KEY,JSON.stringify(L));render();toast('Ledger importert og verifisert ✓');}catch{toast('Kunne ikke lese fila');}};
+$('btnReset').onclick=async()=>{if(!confirm('Slette hele ZNX-ledgeren i denne nettleseren?'))return;await genesis();render();toast('Nullstilt til genesis');};
+
+(async()=>{ if(!L) await genesis(); else if(!(await verify())) toast('⚠ Ledgeren er endret utenfor appen'); render(); })();
+
+// ───────────────────────── TESTNETT (SEPOLIA) ─────────────────────────
+const SEPOLIA=11155111n, KS_KEY='zynox_sepolia_keystore_v1', RPC_KEY='zynox_sepolia_rpc';
+const DEFAULT_RPC='https://ethereum-sepolia-rpc.publicnode.com';
+let wallet=null, provider=null;
+$('rpc').value=localStorage.getItem(RPC_KEY)||DEFAULT_RPC;
+$('kStatus').textContent=localStorage.getItem(KS_KEY)?'Fant en lagret, kryptert lommebok. Skriv passordet og trykk «Lås opp».':'Ingen lagret lommebok ennå.';
+
+async function connect(){
+  provider=new ethers.JsonRpcProvider($('rpc').value.trim());
+  const net=await provider.getNetwork();
+  if(net.chainId!==SEPOLIA){provider=null;throw new Error('RPC-noden er ikke Sepolia (chain id '+net.chainId+'). Avbrutt.');}
+  wallet=wallet.connect(provider);
+}
+async function showWallet(){
+  $('noWallet').classList.add('hidden');$('hasWallet').classList.remove('hidden');
+  $('addr').textContent=wallet.address;$('scanLink').href='https://sepolia.etherscan.io/address/'+wallet.address;
+  try{await connect();await refresh();}catch(e){$('net').textContent='frakoblet';toast(e.message);}
+}
+async function refresh(){
+  if(!provider)return;
+  const [bal,blk]=await Promise.all([provider.getBalance(wallet.address),provider.getBlockNumber()]);
+  $('ethBal').textContent=(+ethers.formatEther(bal)).toFixed(5)+' ETH';$('blk').textContent=blk;$('net').textContent='Sepolia ✓';
+}
+$('btnCreate').onclick=async()=>{
+  const pw=$('pw').value;if(pw.length<8)return toast('Passordet må ha minst 8 tegn');
+  if(localStorage.getItem(KS_KEY)&&!confirm('Det finnes allerede en lagret lommebok. Overskrive? (Ta sikkerhetskopi først!)'))return;
+  $('kStatus').textContent='Lager og krypterer nøkkel …';
+  const w=ethers.Wallet.createRandom();
+  localStorage.setItem(KS_KEY,await w.encrypt(pw));
+  wallet=new ethers.Wallet(w.privateKey);$('pw').value='';showWallet();toast('Testnett-lommebok laget');
+};
+$('btnUnlock').onclick=async()=>{
+  const ks=localStorage.getItem(KS_KEY);if(!ks)return toast('Ingen lagret lommebok');
+  $('kStatus').textContent='Låser opp …';
+  try{const w=await ethers.Wallet.fromEncryptedJson(ks,$('pw').value);wallet=new ethers.Wallet(w.privateKey);$('pw').value='';showWallet();}
+  catch{$('kStatus').textContent='Feil passord.';}
+};
+$('btnLock').onclick=()=>{wallet=null;provider=null;$('hasWallet').classList.add('hidden');$('noWallet').classList.remove('hidden');$('kStatus').textContent='Låst.';};
+$('btnCopy').onclick=()=>{navigator.clipboard.writeText(wallet.address);toast('Adresse kopiert');};
+$('btnRefresh').onclick=()=>refresh().catch(e=>toast(e.message));
+$('btnRpc').onclick=async()=>{localStorage.setItem(RPC_KEY,$('rpc').value.trim());try{await connect();await refresh();toast('RPC lagret');}catch(e){toast(e.message);}};
+$('btnBackup').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([localStorage.getItem(KS_KEY)],{type:'application/json'}));a.download='zynox-sepolia-keystore.json';a.click();};
+$('btnEthSend').onclick=async()=>{
+  const to=$('sTo').value.trim(),amt=$('sAmt').value;
+  if(!ethers.isAddress(to))return toast('Ugyldig adresse');
+  try{
+    if(!provider)await connect();
+    const net=await provider.getNetwork();if(net.chainId!==SEPOLIA)throw new Error('Ikke Sepolia, avbrutt');
+    if(!confirm(`Sende ${amt} test-ETH til ${to} på Sepolia?`))return;
+    $('sStatus').textContent='Sender …';
+    const tx=await wallet.sendTransaction({to,value:ethers.parseEther(String(amt)),chainId:SEPOLIA});
+    $('sStatus').innerHTML=`Sendt: <a target="_blank" rel="noopener" href="https://sepolia.etherscan.io/tx/${tx.hash}">${tx.hash.slice(0,18)}…</a> venter på blokk …`;
+    await tx.wait();$('sStatus').innerHTML+=' ✓ bekreftet';refresh();
+  }catch(e){$('sStatus').textContent='Feil: '+(e.shortMessage||e.message);}
+};
+</script>
+</body>
+</html>
