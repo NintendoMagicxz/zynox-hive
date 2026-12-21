@@ -49,6 +49,7 @@ window.NINTENDIA_FILES = [
 "music/daily/2026-12-18-akka-festival.md",
 "music/daily/2026-12-19-first-akkani.md",
 "music/daily/2026-12-20-longest-lume.md",
+"music/daily/2026-12-21-sora-come-back.md",
 "nintendia-akkani/akkani-poster.jpg",
 "nintendia-akkani/akkani.html",
 "nintendia-arena-moba/nintendia-arena.html",
@@ -70,6 +71,7 @@ window.NINTENDIA_FILES = [
 "tota/engine.js",
 "tota/index.html",
 "tota/lab.html",
+"tota/ninghanyms-butikk.png",
 "tota/train.js",
 "tota/results/leaderboard.txt",
 "tota/results/league.js",
@@ -79,4 +81,4 @@ window.NINTENDIA_FILES = [
 "unreal-drager/nintendia_drager.py",
 "zynox-wallet/zynox_wallet.html"
 ];
-window.NINTENDIA_UPDATED = "2026-12-20";
+window.NINTENDIA_UPDATED = "2026-12-21";

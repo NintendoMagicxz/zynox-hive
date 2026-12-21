@@ -28,7 +28,8 @@ kbd{background:#1c2438;border:1px solid #ffffff33;border-radius:4px;padding:0 5p
 #train{right:12px;top:60px;width:270px;font-size:13px;max-height:calc(100vh - 80px);overflow:auto}
 #train label{display:block;margin:4px 0;cursor:pointer}
 #train .row button{flex:1;padding:5px 6px;font-size:12px}
-#shop{left:50%;top:50%;transform:translate(-50%,-50%);width:560px}
+#shop{left:50%;top:50%;transform:translate(-50%,-50%);width:560px;max-height:88vh;overflow-y:auto}
+.item .price{white-space:nowrap;margin-left:10px}
 .item{display:flex;justify-content:space-between;align-items:center;border:1px solid #ffffff1c;border-radius:8px;padding:7px 10px;margin:5px 0;cursor:pointer}
 .item:hover{border-color:#E8B84A}
 .item.no{opacity:.4}
@@ -181,8 +182,14 @@ const ITEMS={
  cdr:{n:'Timeglass-sand',d:'−15 % nedkjøling',cost:700,cdr:.15},
  amp:{n:'Akkani-amulett',d:'+30 % evneskade',cost:850,amp:.3},
  as:{n:'Zynox-stikk',d:'+30 % angrepsfart',cost:550,as:.3},
- regen:{n:'Livsdråpe',d:'+5 liv/sek',cost:350,regen:5}
+ regen:{n:'Livsdråpe',d:'+5 liv/sek',cost:350,regen:5},
+ nring:{n:'Ninghanyms Ring',d:'+150 liv, +8 skade, +3 rustning, +10 % evneskade. Hver evne du bruker gir 4 % av maks liv tilbake.',cost:1100,hp:150,dmg:8,armor:3,amp:.1,uniq:1,col:'#7dff9a'},
+ nshard:{n:'Ninghanyms Shard',d:'Q får et ekko: evnen kastes én gang til 0,35 s senere med 50 % kraft, og Q får −20 % nedkjøling. (Zynox: Svermstøt gir +60 % skade.)',cost:1400,uniq:1,col:'#7FD3FF'},
+ nscep:{n:'Ninghanyms Scepter',d:'Oppgraderer R (ultimate): +35 % skade, −30 % nedkjøling, og R kan brukes fra nivå 4. +200 liv, +10 % evneskade.',cost:2800,hp:200,amp:.1,uniq:1,col:'#E8B84A'}
 };
+const NING=['nring','nshard','nscep'];
+const hasIt=(h,k)=>h.items.includes(k);
+function canBuy(h,k){return h.items.length<6&&h.gold>=ITEMS[k].cost&&!(ITEMS[k].uniq&&hasIt(h,k));}
 
 // ===================== TILSTAND =====================
 let G=null, UID=0;
@@ -339,14 +346,21 @@ function endGame(w){
   addFeed(TEAMS[w].name+' VANT!',TEAMS[w].col);
 }
 function lineShot(h,x,y,o){const dx=x-h.x,dy=y-h.y,d=Math.hypot(dx,dy)||1;G.projs.push(Object.assign({line:true,x:h.x,y:h.y,dx:dx/d,dy:dy/d,trav:0,team:h.team,src:h,hit:new Set()},o));}
+const ultLvl=h=>hasIt(h,'nscep')?4:6;
+function abCd(h,i){let c=h.def.ab[i].cd*(1-h.cdr);if(i===3&&hasIt(h,'nscep'))c*=.7;if(i===0&&hasIt(h,'nshard'))c*=.8;return c;}
 function castAb(h,i,x,y){
   if(!h.alive||h.respawn>0||h.stun>0)return false;
   const ab=h.def.ab[i];if(!ab)return false;
-  if(i===3&&h.level<6)return false;
+  if(i===3&&h.level<ultLvl(h))return false;
   const free=h.isPlayer&&G.opts.cd&&G.mode==='train';
   if(h.cds[i]>0&&!free)return false;
-  ab.fn(h,x,y,h.level,1+h.amp);
-  h.cds[i]=free?0:ab.cd*(1-h.cdr);
+  let A=1+h.amp;
+  if(i===3&&hasIt(h,'nscep'))A*=1.35;
+  if(i===0&&hasIt(h,'nshard')&&ab.ai==='dash')A*=1.6;
+  ab.fn(h,x,y,h.level,A);
+  if(i===0&&hasIt(h,'nshard')&&ab.ai!=='dash')(G.echoes=G.echoes||[]).push({h,i,x,y,A:A*.5,t:.35});
+  if(hasIt(h,'nring')){const g=h.maxhp*.04;h.hp=Math.min(h.maxhp,h.hp+g);if(onScreen(h))txt(h.x,h.y-34,'+'+Math.round(g),'#7dff9a',.7);}
+  h.cds[i]=free?0:abCd(h,i);
   return true;
 }
 function moveToward(u,x,y,dt,stop){
@@ -420,7 +434,11 @@ function laneFront(h){
 }
 function botShop(h){
   if(h.items.length>=6)return;
-  const want=h.def.shop[h.items.length];if(!want)return;
+  // etter 2 vanlige ting: Ring, så Shard, så Scepter når botten har råd
+  if(h.items.length>=2){const k=NING.find(k=>!hasIt(h,k));if(k&&h.gold>=ITEMS[k].cost){h.gold-=ITEMS[k].cost;h.items.push(k);recalc(h);return;}}
+  const nb=h.items.filter(k=>!ITEMS[k].uniq).length;
+  const want=h.def.shop[nb];if(!want)return;
+  if(h.items.length>=6-NING.filter(k=>!hasIt(h,k)).length)return;
   if(h.gold>=ITEMS[want].cost){h.gold-=ITEMS[want].cost;h.items.push(want);recalc(h);}
 }
 function botCast(h,tgt,mode){
@@ -429,7 +447,7 @@ function botCast(h,tgt,mode){
   if(Math.random()>chance)return;
   const hr=h.hp/h.maxhp;
   for(let i=0;i<4;i++){
-    const ab=h.def.ab[i];if(h.cds[i]>0||(i===3&&h.level<6))continue;
+    const ab=h.def.ab[i];if(h.cds[i]>0||(i===3&&h.level<ultLvl(h)))continue;
     const d=tgt?dist(h,tgt):1e9;
     let cast=false,x=tgt?tgt.x:h.x,y=tgt?tgt.y:h.y;
     if(tgt&&tgt.kind==='hero'){x+=(tgt.order&&tgt.order.type==='move'?(tgt.order.x-tgt.x)*.12:0);y+=(tgt.order&&tgt.order.type==='move'?(tgt.order.y-tgt.y)*.12:0);}
@@ -482,6 +500,7 @@ function nearestEnemyHero(h,rad){let b=null,bd=rad;for(const e of G.units)if(e.k
 function step(dt){
   G.t+=dt;
   if(G.opts.creeps||G.mode!=='train'){G.waveT-=dt;if(G.waveT<=0){spawnWave();G.waveT=30;}}
+  if(G.echoes&&G.echoes.length){for(const e of G.echoes){e.t-=dt;if(e.t<=0){e.dead=1;const h=e.h;if(h.alive&&h.respawn<=0){h.def.ab[e.i].fn(h,e.x,e.y,h.level,e.A);burst(h.x,h.y,'#7FD3FF',14);}}}G.echoes=G.echoes.filter(e=>!e.dead);}
   const units=G.units;
   for(const u of units){
     if(!u.alive)continue;
@@ -696,17 +715,18 @@ function drawPlayerBar(now){
   // xp-ring
   ctx.strokeStyle=CYAN;ctx.lineWidth=3;ctx.beginPath();ctx.arc(px,py,38,-Math.PI/2,-Math.PI/2+Math.PI*2*(h.level>=18?1:h.xp/xpNeed(h.level)));ctx.stroke();
   // evner
-  for(let i=0;i<4;i++){const ab=h.def.ab[i],x=x0+i*66,y=y0;const locked=i===3&&h.level<6;
+  for(let i=0;i<4;i++){const ab=h.def.ab[i],x=x0+i*66,y=y0;const locked=i===3&&h.level<ultLvl(h);
     ctx.fillStyle=locked?'#11151f':'#1a2236';rrect(x,y,58,58,8);ctx.fill();ctx.strokeStyle=h.cds[i]>0||locked?'#ffffff22':GOLD;ctx.lineWidth=2;ctx.stroke();
     ctx.fillStyle=h.def.col;ctx.globalAlpha=locked?.2:.85;ctx.beginPath();ctx.arc(x+29,y+27,15,0,7);ctx.fill();ctx.globalAlpha=1;
     ctx.fillStyle='#0b0f1a';ctx.font='bold 13px Segoe UI';ctx.fillText(ab.n[0],x+29,y+32);
-    if(h.cds[i]>0){const f=h.cds[i]/(ab.cd*(1-h.cdr));ctx.fillStyle='rgba(0,0,0,.65)';ctx.beginPath();ctx.moveTo(x+29,y+29);ctx.arc(x+29,y+29,40,-Math.PI/2,-Math.PI/2+Math.PI*2*f);ctx.closePath();ctx.save();rrect(x,y,58,58,8);ctx.clip();ctx.fill();ctx.restore();ctx.fillStyle='#fff';ctx.font='bold 18px Segoe UI';ctx.fillText(Math.ceil(h.cds[i]),x+29,y+36);}
+    if(h.cds[i]>0){const f=Math.min(1,h.cds[i]/abCd(h,i));ctx.fillStyle='rgba(0,0,0,.65)';ctx.beginPath();ctx.moveTo(x+29,y+29);ctx.arc(x+29,y+29,40,-Math.PI/2,-Math.PI/2+Math.PI*2*f);ctx.closePath();ctx.save();rrect(x,y,58,58,8);ctx.clip();ctx.fill();ctx.restore();ctx.fillStyle='#fff';ctx.font='bold 18px Segoe UI';ctx.fillText(Math.ceil(h.cds[i]),x+29,y+36);}
     ctx.fillStyle='#000c';ctx.fillRect(x+2,y+2,16,15);ctx.fillStyle='#fff';ctx.font='bold 11px Segoe UI';ctx.fillText('QWER'[i],x+10,y+13);
-    ctx.fillStyle='#aab3c5';ctx.font='10px Segoe UI';ctx.fillText(locked?'Nivå 6':ab.n,x+29,y+70);}
+    ctx.fillStyle='#aab3c5';ctx.font='10px Segoe UI';ctx.fillText(locked?'Nivå '+ultLvl(h):ab.n,x+29,y+70);
+    if((i===3&&hasIt(h,'nscep'))||(i===0&&hasIt(h,'nshard'))){ctx.fillStyle=i===3?GOLD:CYAN;ctx.beginPath();ctx.arc(x+50,y+8,5,0,7);ctx.fill();}}
   // liv
   const bx=x0,by=y0+84,bw=260;
   // items
-  for(let i=0;i<6;i++){const x=x0+272+(i%3)*44,y=y0+(i<3?0:44);ctx.fillStyle='#121829';rrect(x,y,40,40,6);ctx.fill();ctx.strokeStyle='#ffffff22';ctx.stroke();const it=h.items[i];if(it){ctx.fillStyle=GOLD;ctx.font='bold 11px Segoe UI';ctx.fillText(ITEMS[it].n.split(/[- ]/)[0].slice(0,6),x+20,y+24);}}
+  for(let i=0;i<6;i++){const x=x0+272+(i%3)*44,y=y0+(i<3?0:44);ctx.fillStyle='#121829';rrect(x,y,40,40,6);ctx.fill();ctx.strokeStyle='#ffffff22';ctx.stroke();const it=h.items[i];if(it){const I=ITEMS[it];ctx.fillStyle=I.col||GOLD;ctx.font='bold 11px Segoe UI';ctx.fillText(I.uniq?I.n.split(' ')[1].slice(0,6):I.n.split(/[- ]/)[0].slice(0,6),x+20,y+24);}}
   // stats
   const sx=x0+412;ctx.textAlign='left';ctx.font='12px Segoe UI';ctx.fillStyle='#efe6cf';
   ctx.fillText('Skade '+Math.round(h.dmg),sx,y0+10);ctx.fillText('Rustning '+h.armor.toFixed(1),sx,y0+26);ctx.fillText('Fart '+Math.round(h.speed),sx,y0+42);
@@ -814,7 +834,7 @@ function renderShop(){
   const h=G.player,el=document.getElementById('items');el.innerHTML='';
   document.getElementById('shopgold').textContent='◆ '+Math.floor(h.gold);
   document.getElementById('shopnote').textContent=canShop()?('Du har '+h.items.length+'/6 ting. Klikk for å kjøpe.'+(G.mode==='train'?' (Trening: kjøp hvor som helst)':'')):'Gå til fontenen ved basen din for å handle.';
-  for(const k in ITEMS){const I=ITEMS[k];const ok=canShop()&&h.gold>=I.cost&&h.items.length<6;const d=document.createElement('div');d.className='item'+(ok?'':' no');d.innerHTML='<div><b>'+I.n+'</b><br><span>'+I.d+'</span></div><div class="price">◆ '+I.cost+'</div>';d.onclick=()=>{if(!ok)return;h.gold-=I.cost;h.items.push(k);recalc(h);renderShop();};el.appendChild(d);}
+  for(const k in ITEMS){const I=ITEMS[k];const own=I.uniq&&hasIt(h,k);const ok=canShop()&&canBuy(h,k);const d=document.createElement('div');d.className='item'+(ok?'':' no');d.innerHTML='<div><b'+(I.col?' style="color:'+I.col+'"':'')+'>'+I.n+(own?' ✓':'')+'</b><br><span>'+I.d+'</span></div><div class="price">'+(own?'Eid':'◆ '+I.cost)+'</div>';d.onclick=()=>{if(!ok||!canBuy(h,k))return;h.gold-=I.cost;h.items.push(k);recalc(h);renderShop();};el.appendChild(d);}
 }
 document.getElementById('shopclose').onclick=()=>toggleShop(false);
 setInterval(()=>{if(G&&!document.getElementById('shop').classList.contains('hidden'))renderShop();
