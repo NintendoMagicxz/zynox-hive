@@ -16,3 +16,10 @@ Slik setter du opp:
    - Hiven starter nå, og hver gang du logger inn.
    - Dashboard: http://localhost:7474
 5. Stopp: `windows\stop_hive.bat`. Skru av autostart: `windows\uninstall_autostart.bat`.
+
+## HiveNet Seek
+
+- Chat: http://localhost:7474/seek (samme passord som dashboardet).
+- Claude vises når `ANTHROPIC_API_KEY` er satt i `.env`.
+- OpenAI vises når både `OPENAI_API_KEY` og `OPENAI_MODEL` er satt.
+- Tokens-glasset teller ekte forbruk fra API-et mot budsjettet du velger.

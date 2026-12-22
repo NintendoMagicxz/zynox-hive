@@ -16,7 +16,8 @@ try:
 except ImportError:
     pass
 
-app = Flask(__name__, static_folder=".")
+# No static folder: serving "." let anyone download .env via /./.env
+app = Flask(__name__, static_folder=None)
 CORS(app)
 
 CLAUDE_MODEL   = "claude-sonnet-4-20250514"
@@ -29,6 +30,9 @@ PORT           = int(os.getenv("PORT", 7474))
 LOG_FILE       = "zynox_log.json"
 
 sessions = set()
+
+from seek import create_seek
+app.register_blueprint(create_seek(sessions, ZYNOX_PASSWORD == "ZynoX123"))
 
 AGENTS = [
     {

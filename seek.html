@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HiveNet Seek</title>
+<style>
+:root{--bg:#1c1245;--panel:#30216b;--ink:#fff7e8;--dim:#c9bfff;--sand:#ffc83d;--line:#0b0620;--g:#46e07a;--y:#ffd23d;--r:#ff6b78}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:10px 16px;background:var(--panel);border-bottom:3px solid var(--line)}
+h1{font-size:22px;margin:0;margin-right:auto}
+.glass{display:flex;gap:8px;align-items:center;font-size:14px;line-height:1.3}.glass canvas{width:33px;height:44px;image-rendering:pixelated}.glass b{display:block}
+.glass input{width:92px;min-height:0;padding:2px 6px;font-size:14px}
+button,select,input,textarea{font:inherit;min-height:44px;border:2px solid var(--line);border-radius:6px;padding:8px 12px;background:var(--ink);color:#14102b}
+button{background:var(--sand);font-weight:700;cursor:pointer}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #9fe7ff;outline-offset:2px}
+#login{margin:auto;display:grid;gap:12px;width:min(340px,90%)}
+#chat{flex:1;display:flex;flex-direction:column;min-height:0}
+#log{flex:1;overflow-y:auto;padding:16px;width:100%;max-width:860px;margin:auto}
+.msg{margin:0 0 14px;padding:10px 14px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--panel)}
+.user{background:var(--sand);color:#14102b;margin-left:15%}.err{background:none;border:2px solid var(--r)}
+.meta{display:block;color:var(--dim);font-size:13px;margin-top:6px}
+#warn{background:var(--r);color:#14102b;padding:8px 16px;font-weight:600}
+form#ask{padding:12px 16px;width:100%;max-width:860px;margin:auto;display:grid;gap:8px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row textarea{flex:1 1 220px;resize:vertical}
+label{display:flex;gap:6px;align-items:center}label input[type=checkbox]{min-height:0;width:20px;height:20px}
+</style>
+</head>
+<body>
+<header>
+ <h1>HiveNet Seek</h1>
+ <div class="glass"><canvas id="cT" width="30" height="40"></canvas><div><b id="tL"></b><label>Minutter <input id="mins" type="number" min="1" max="600"></label></div></div>
+ <div class="glass"><canvas id="cK" width="30" height="40"></canvas><div><b id="kL"></b><label>Budsjett <input id="budget" type="number" min="1000" step="1000"></label></div></div>
+</header>
+<div id="warn" hidden>Serveren bruker standardpassordet, som ligger åpent på GitHub. Bytt ZYNOX_PASSWORD i .env.</div>
+<form id="login"><label for="pw">Passord</label><input id="pw" type="password" autocomplete="current-password" required><button>Logg inn</button><div id="loginErr" role="alert"></div></form>
+<section id="chat" hidden>
+ <div id="log" aria-live="polite"></div>
+ <form id="ask">
+  <div class="row"><select id="model" aria-label="Modell"></select><label><input id="save" type="checkbox" checked> Spar tokens</label><button type="button" id="new">Ny chat</button></div>
+  <div class="row"><textarea id="q" rows="2" placeholder="Spør om hva som helst" aria-label="Spørsmål"></textarea><button id="send">Send</button></div>
+ </form>
+</section>
+<script>
+{
+const $=id=>document.getElementById(id);
+const get=k=>{try{return localStorage.getItem('seek.'+k)}catch{return null}},put=(k,v)=>{try{localStorage.setItem('seek.'+k,v)}catch{}};
+let token='',history=[],used=0,ctl=null,start=Date.now();
+$('mins').value=get('mins')||30;$('budget').value=get('budget')||50000;
+const num=(id,d)=>Math.max(1,Number($(id).value)||d);
+const nf=n=>n.toLocaleString('no');
+
+function glass(cv,left){
+ const x=cv.getContext('2d'),c=left>.5?'#46e07a':left>=.25?'#ffd23d':'#ff6b78';
+ x.clearRect(0,0,30,40);x.fillStyle='#8b5a2b';x.fillRect(3,0,24,3);x.fillRect(3,37,24,3);
+ const top=Math.round(17*left),bot=17-top;
+ for(let y=3;y<37;y++){const d=y<20?20-y:y-19,w=Math.max(1,Math.round(d*.6));
+  x.fillStyle='#0b0620';x.fillRect(14-w,y,w*2+2,1);
+  x.fillStyle=(y<20?y>=20-top:y>=37-bot)?c:'#574a94';x.fillRect(15-w,y,w*2,1)}
+}
+function draw(){
+ const ms=Math.max(0,start+num('mins',30)*60000-Date.now()),b=num('budget',50000),left=Math.max(0,b-used);
+ glass($('cT'),ms/(num('mins',30)*60000));glass($('cK'),left/b);
+ $('tL').textContent=`Tid: ${Math.floor(ms/60000)}:${String(Math.floor(ms/1000)%60).padStart(2,'0')}`;
+ $('kL').textContent=`Tokens: ${nf(left)} igjen`;
+}
+setInterval(draw,1000);draw();
+$('mins').onchange=()=>{start=Date.now();put('mins',$('mins').value);draw()};
+$('budget').onchange=()=>{put('budget',$('budget').value);draw()};
+
+function add(cls,text){const d=document.createElement('div');d.className='msg '+cls;d.textContent=text;$('log').append(d);$('log').scrollTop=1e9;return d}
+function logout(){token='';$('chat').hidden=true;$('login').hidden=false;$('loginErr').textContent='Økta er utløpt. Logg inn igjen.'}
+
+$('login').onsubmit=async e=>{
+ e.preventDefault();$('loginErr').textContent='';
+ try{
+  const r=await fetch('/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:$('pw').value})});
+  if(!r.ok){$('loginErr').textContent='Feil passord.';return}
+  token=(await r.json()).token;$('pw').value='';
+  const m=await(await fetch('/api/seek/models',{headers:{'x-session-token':token}})).json();
+  $('model').replaceChildren(...m.models.map(o=>new Option(`${o.name} (${o.note})`,o.id)));
+  if(m.models.some(o=>o.id===get('model')))$('model').value=get('model');
+  $('warn').hidden=!m.default_password;$('login').hidden=true;$('chat').hidden=false;
+  $('send').disabled=!m.models.length;
+  if(!m.models.length)add('err','Ingen API-nøkkel på serveren. Legg ANTHROPIC_API_KEY i .env og start på nytt.');
+  start=Date.now();$('q').focus();
+ }catch{$('loginErr').textContent='Fikk ikke kontakt med serveren.'}
+};
+$('model').onchange=()=>put('model',$('model').value);
+$('new').onclick=()=>{ctl?.abort();history=[];$('log').replaceChildren()};
+$('q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!ctl)$('ask').requestSubmit()}};
+
+$('ask').onsubmit=async e=>{
+ e.preventDefault();
+ if(ctl){ctl.abort();return}
+ const q=$('q').value.trim();if(!q)return;
+ if(used>=num('budget',50000)){add('err','Token-budsjettet er brukt opp. Øk budsjettet øverst for å fortsette.');return}
+ const mine=history,me=ctl=new AbortController();
+ mine.push({role:'user',content:q});$('q').value='';const asked=add('user',q);
+ const box=add('ai','Tenker …');let text='',done=null,err='';
+ $('send').textContent='Stopp';
+ try{
+  const r=await fetch('/api/seek/chat',{method:'POST',signal:me.signal,headers:{'content-type':'application/json','x-session-token':token},body:JSON.stringify({model:$('model').value,save:$('save').checked,messages:mine})});
+  if(r.status===401){logout();throw Error('Økta er utløpt.')}
+  if(!r.ok)throw Error((await r.json()).error);
+  const rd=r.body.pipeThrough(new TextDecoderStream()).getReader();let buf='';
+  for(;;){const {value,done:end}=await rd.read();if(end)break;
+   const lines=(buf+value).split('\n');buf=lines.pop();
+   for(const l of lines){const ev=JSON.parse(l);
+    if(ev.text){text+=ev.text;box.textContent=text;$('log').scrollTop=1e9}
+    if(ev.error)err=ev.error;if(ev.done)done=ev}}
+  if(!done&&!err)err='Svaret ble avbrutt.';
+ }catch(x){err=x.name==='AbortError'?'Stoppet. Tokens for dette svaret er ikke talt med.':x.message||'Fikk ikke kontakt med serveren.'}
+ if(done){used+=done.input+done.output;
+  if(done.stop==='refusal')err='Modellen avslo å svare på dette.';
+  const m=document.createElement('span');m.className='meta';
+  m.textContent=`${nf(done.input)} inn + ${nf(done.output)} ut tokens`+(done.stop==='max_tokens'?' · svaret ble kuttet':'');
+  if(!text)box.textContent='';box.append(m)}
+ if(err)add('err',err);
+ if(!text&&!done)box.remove();
+ // keep history valid: drop a question that got no usable answer
+ if(text&&done?.stop!=='refusal')mine.push({role:'assistant',content:text});
+ else{mine.pop();if(!done&&!$('q').value){$('q').value=q;asked.remove()}}
+ if(mine!==history){asked.remove();box.remove()}
+ ctl=null;$('send').textContent='Send';draw();
+};
+}
+</script>
+</body>
+</html>
