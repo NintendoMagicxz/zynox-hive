@@ -1,7 +1,8 @@
 @echo off
 REM ZynoX Hive - live system starter (Windows)
-REM Starts the hive server in the background and opens the dashboard.
+REM Starts the hive server and Hvisk in the background and opens the dashboard.
 setlocal
+call "%~dp0start_hvisk.bat"
 cd /d "%~dp0.."
 
 REM Already running? Just open the dashboard.

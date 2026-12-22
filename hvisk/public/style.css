@@ -1,0 +1,50 @@
+:root{color-scheme:dark;--wine:#260d14;--deep:#1a080d;--lift:#3b1620;--line:#5b2b37;--ink:#ffece4;--dim:#d3a9a4;--hot:#ff6a45;--hotink:#260d14}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+.app{position:relative;display:flex;flex-direction:column;height:100%;background:var(--wine);color:var(--ink);font:16px/1.45 "Familjen Grotesk",system-ui,"Segoe UI",sans-serif;overflow:hidden}
+.app h1{font-size:52px;line-height:1;margin:0;font-weight:700;letter-spacing:-.03em}
+.app h2{font-size:22px;line-height:1.2;margin:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app h3{font-size:17px;margin:12px 0 0}.app p{margin:0}
+.app small,.quiet{color:var(--dim);font-size:14px}
+.app header{display:flex;align-items:center;gap:10px;padding:14px 16px;min-height:72px}
+.app main{flex:1;overflow-y:auto;padding:4px 16px 20px;display:flex;flex-direction:column;gap:14px}
+.app main.center{justify-content:safe center;padding:28px 24px;gap:10px}
+.app form{display:flex;flex-direction:column;gap:14px;margin-top:8px}
+.app label{display:grid;gap:6px;font-size:15px}
+.app button,.app input,.app select,.app textarea{font:inherit;color:inherit;border-radius:12px;border:1px solid var(--line);background:var(--lift);min-height:44px;padding:9px 14px}
+.app input,.app textarea,.app select{background:var(--deep);width:100%}
+.app ::placeholder{color:var(--dim);opacity:.8}
+.app button{cursor:pointer}.app button:hover{border-color:var(--dim)}.app button:disabled{opacity:.5}
+.app :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.app .main,.app .add{background:var(--hot);border-color:var(--hot);color:var(--hotink);font-weight:700}
+.app .back{font-size:28px;line-height:1;padding:4px 14px 8px;background:none;border:0}
+.app .chip,.app .photo{font-size:14px;white-space:nowrap;padding-inline:12px}
+.err:empty{display:none}.err{color:#ffb39c;font-weight:600}
+.app nav{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);background:var(--deep)}
+.app nav button{border:0;border-radius:0;background:none;color:var(--dim);min-height:56px}
+.app nav button[aria-current=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 3px var(--hot)}
+.app main.list{padding:0;gap:0}.list .quiet,.list .off{padding:14px 16px}.off{background:var(--lift)}
+.app .row{display:flex;align-items:center;gap:12px;text-align:left;border:0;border-radius:0;background:none;padding:13px 16px;flex:none}
+.app .row:hover{background:var(--lift)}
+.row i{flex:none;width:44px;height:44px;border-radius:50% 50% 50% 8px;background:var(--lift);display:grid;place-items:center;font-style:normal;font-weight:700}
+.row.new i{background:var(--hot);color:var(--hotink)}
+.row span{flex:1;display:grid}.row small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row.new small{color:var(--ink)}
+.row time{font-size:14px;color:var(--dim);display:grid;justify-items:end}.row em{font-style:normal;color:var(--hot);font-weight:700}
+.app main.msgs{gap:8px}.msgs::before{content:"";margin-top:auto}
+.b{align-self:flex-start;max-width:82%;background:var(--lift);border-radius:18px 18px 18px 5px;padding:9px 13px;flex:none;overflow-wrap:anywhere}
+.b p{white-space:pre-wrap}.b img{display:block;max-width:100%;max-height:260px;border-radius:10px;margin-bottom:4px}
+.b small{font-size:13px;font-variant-numeric:tabular-nums}
+.b.out{align-self:flex-end;background:var(--hot);color:var(--hotink);border-radius:18px 18px 5px 18px}.b.out small{color:#4d1410}
+.app .compose{flex-direction:row;align-items:end;gap:8px;margin:0;padding:10px 12px 14px;border-top:1px solid var(--line)}
+.compose textarea{flex:1;resize:none;field-sizing:content;max-height:120px}
+.ask{display:flex;flex-wrap:wrap}.ask p{flex:1 0 100%}.ask button{flex:1}
+.id{background:var(--hot);color:var(--hotink);border-radius:18px;padding:16px;display:grid;gap:4px;justify-items:start}
+.id b{font-size:29px;line-height:1.15;font-variant-numeric:tabular-nums;user-select:all}
+.app .id button{background:var(--wine);color:var(--ink);border:0;margin-top:8px}
+.code{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;font-size:18px;font-variant-numeric:tabular-nums;font-weight:600}
+.app .kill{position:relative;overflow:hidden;min-height:60px;border-color:var(--hot);touch-action:none;user-select:none;-webkit-user-select:none;font-weight:700}
+.kill::before{content:"";position:absolute;inset:0;background:#b3261e;transform:scaleX(0);transform-origin:left}
+.kill.hold::before{transform:none;transition:transform 2s linear}.kill span{position:relative}
+.app main.grid{display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:10px}.grid .quiet{grid-column:1/-1}
+.grid figure{margin:0;display:grid;gap:6px}.grid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}
+.cover::after{content:"Hvisk";position:absolute;inset:0;background:var(--wine);display:grid;place-items:center;font-size:52px;font-weight:700}
