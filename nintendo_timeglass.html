@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nintendo TimeGlass</title>
+<meta name="claude:search" content="Two animated pixel-style hourglasses side by side, one for session time and one for estimated token use. Set a session length and a token estimate; sand falls live and the glass turns green, yellow or red as it runs low. A countdown timer and usage meter in a retro game look.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#2b1d5c,#140c33);--panel:light-dark(#3b2a7a,#221650);--ink:#fff7e8;--dim:#c9bfff;--sand:#ffc83d;--glass:#9fe7ff;--g:#46e07a;--y:#ffd23d;--r:#ff4d5e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh;
+ background-image:radial-gradient(#ffffff22 1px,transparent 1px);background-size:22px 22px}
+main{max-width:1000px;margin:auto;padding:24px 16px 40px}
+h1{font:clamp(20px,4.5vw,34px)/1.2 "Press Start 2P",monospace;margin:8px 0 4px;text-shadow:4px 4px 0 #000a}
+.sub{color:var(--dim);margin:0 0 20px}
+.glasses{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px}
+.card{background:var(--panel);border:4px solid #000;box-shadow:6px 6px 0 #000a;border-radius:6px;padding:16px;text-align:center}
+.card h2{font:14px "Press Start 2P",monospace;margin:4px 0 10px}
+canvas{width:100%;max-width:240px;aspect-ratio:3/4;image-rendering:pixelated;display:block;margin:auto}
+.big{font:clamp(18px,4vw,24px) "Press Start 2P",monospace;margin:10px 0 4px}
+.lvl{display:inline-block;padding:4px 10px;border:3px solid #000;font-weight:800;color:#111;border-radius:4px}
+.controls{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;background:var(--panel);border:4px solid #000;box-shadow:6px 6px 0 #000a;border-radius:6px;padding:16px}
+label{display:block;font-weight:800;margin-bottom:6px}
+input[type=number],input[type=range]{width:100%;font-size:16px}
+input[type=number]{padding:10px;border:3px solid #000;border-radius:4px;background:#fff7e8;color:#111}
+input[type=range]{accent-color:var(--sand);height:44px}
+button{font:12px "Press Start 2P",monospace;min-height:44px;padding:0 14px;border:3px solid #000;border-radius:4px;background:var(--sand);color:#111;cursor:pointer;box-shadow:3px 3px 0 #000}
+button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
+button:focus-visible,input:focus-visible{outline:3px solid var(--glass);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+#notice{margin-top:18px;min-height:28px;font-weight:800}
+.note{color:var(--dim);font-size:13px;margin-top:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>⌛ Nintendo TimeGlass</h1>
+<p class="sub">Tid og tokens i HQ. Sanden faller mens økta går.</p>
+
+<section class="glasses">
+ <div class="card"><h2>TID</h2><canvas id="cTime" width="60" height="80"></canvas>
+  <div class="big" id="tLeft">--:--</div><div id="tInfo">Ingen frist satt</div><span class="lvl" id="tLvl">–</span></div>
+ <div class="card"><h2>TOKENS</h2><canvas id="cTok" width="60" height="80"></canvas>
+  <div class="big" id="kLeft">--%</div><div>igjen (estimat)</div><span class="lvl" id="kLvl">–</span></div>
+</section>
+
+<section class="controls">
+ <div><label for="mins">Øktlengde (minutter)</label>
+  <div class="row"><input id="mins" type="number" min="1" max="600" value="30">
+  <button id="start" type="button">START</button><button id="stop" type="button">STOPP</button></div></div>
+ <div><label for="tok">Tokens brukt (estimat): <span id="tokV">10</span>%</label>
+  <input id="tok" type="range" min="0" max="100" value="10"></div>
+</section>
+<div id="notice" role="status"></div>
+<p class="note">Det finnes ingen eksakt token-måler i chatten, så Tokens-glasset viser et estimat du stiller selv. Grønn: over 50 % igjen · Gul: 25–50 % · Rød: under 25 %.</p>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const col={g:'#46e07a',y:'#ffd23d',r:'#ff4d5e'};
+const level=p=>p>50?'g':p>=25?'y':'r';
+const name={g:'GRØNN',y:'GUL',r:'RØD'};
+let st={end:null,total:null,tok:10,mins:30,warned5:false};
+try{Object.assign(st,JSON.parse(localStorage.getItem('ntg')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('ntg',JSON.stringify(st))}catch(e){}};
+$('mins').value=st.mins;$('tok').value=st.tok;$('tokV').textContent=st.tok;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// draw a pixel hourglass: left = fraction (0..1) of sand still on top
+function glass(cv,left,c,t){
+ const x=cv.getContext('2d'),W=60,H=80;x.clearRect(0,0,W,H);
+ x.fillStyle='#000';x.fillRect(6,2,48,5);x.fillRect(6,73,48,5);
+ x.fillStyle='#8b5a2b';x.fillRect(8,3,44,3);x.fillRect(8,74,44,3);
+ const half=w=>y=>{const k=y<40?(40-y)/32:(y-40)/32;return Math.max(1,Math.round(2+k*20))};
+ const wAt=half();
+ for(let y=8;y<72;y++){const w=wAt(y);x.fillStyle='#9fe7ff33';x.fillRect(30-w,y,w*2,1);x.fillStyle='#000';x.fillRect(30-w-2,y,2,1);x.fillRect(30+w,y,2,1)}
+ // top sand: fill from neck upward proportional to left
+ const topRows=Math.round(30*left);
+ x.fillStyle=c;for(let y=39-topRows;y<39;y++){if(y<8)continue;const w=wAt(y)-1;x.fillRect(30-w,y,w*2,1)}
+ // bottom sand: pile from bottom
+ const botRows=Math.round(30*(1-left));
+ for(let y=71;y>71-botRows;y--){const w=wAt(y)-1;x.fillRect(30-w,y,w*2,1)}
+ // stream
+ if(left>0&&left<1){for(let y=39;y<71-botRows;y++){if(reduce||((y+Math.floor(t/60))%3))x.fillRect(29,y,2,1)}}
+}
+function tick(t){
+ const now=Date.now();let tl=null;
+ if(st.end){const ms=Math.max(0,st.end-now);tl=ms/st.total;
+  const m=Math.floor(ms/60000),s=Math.floor(ms/1000)%60;
+  $('tLeft').textContent=`${m}:${String(s).padStart(2,'0')}`;
+  $('tInfo').textContent=`${Math.round(tl*100)} % igjen av ${Math.round(st.total/60000)} min`;
+  if(ms<=300000&&ms>0&&!st.warned5){st.warned5=true;save();$('notice').textContent='⚠️ 5 minutter igjen!'}
+  if(ms===0)$('notice').textContent='⏰ Tiden er ute!';
+ }else{$('tLeft').textContent=new Date().toLocaleTimeString('no',{hour:'2-digit',minute:'2-digit'});$('tInfo').textContent='Ingen frist satt – viser klokka'}
+ const tp=tl==null?100:tl*100,lt=level(tp);
+ glass($('cTime'),tl==null?1:tl,col[lt],t);
+ $('tLvl').textContent=tl==null?'–':name[lt];$('tLvl').style.background=tl==null?'#ccc':col[lt];
+ const kp=100-st.tok,lk=level(kp);
+ glass($('cTok'),kp/100,col[lk],t);
+ $('kLeft').textContent=kp+'%';$('kLvl').textContent=name[lk];$('kLvl').style.background=col[lk];
+ if(lk==='r')$('notice').textContent='🛑 Rødt på tokens: stopp, oppsummer, spør før du kjører videre.';
+ else if(lk==='y'&&!/minutt|Tiden/.test($('notice').textContent))$('notice').textContent='🟡 Gult på tokens: fullfør steget, dropp ekstra.';
+ else if(lk==='g'&&/tokens/.test($('notice').textContent))$('notice').textContent='';
+ requestAnimationFrame(tick);
+}
+$('start').addEventListener('click',()=>{const m=Math.max(1,+$('mins').value||30);st.mins=m;st.total=m*60000;st.end=Date.now()+st.total;st.warned5=false;$('notice').textContent='▶ Økt startet: '+m+' min';save()});
+$('stop').addEventListener('click',()=>{st.end=null;st.total=null;$('notice').textContent='■ Stoppet';save()});
+$('tok').addEventListener('input',e=>{st.tok=+e.target.value;$('tokV').textContent=st.tok;save()});
+$('mins').addEventListener('change',e=>{st.mins=+e.target.value;save()});
+requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
