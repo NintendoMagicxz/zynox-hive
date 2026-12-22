@@ -1,5 +1,14 @@
 # ZynoX Hive – autostart på Windows
 
+Hvisk følger med:
+
+- Private meldinger: http://localhost:8787, eller HVISK-knappen øverst i dashboardet.
+- Starter og stopper sammen med Hive. Krever [Node.js](https://nodejs.org) 20 eller nyere. Uten Node starter Hive som før, bare uten Hvisk.
+- Kjører bare på denne PC-en. Stopper du Hvisk, går meldinger som ikke er hentet, tapt.
+- Mer: `hvisk/README.md`.
+
+Slik setter du opp:
+
 1. Installer Python 3 fra python.org (huk av «Add Python to PATH»).
 2. Last ned / klon repoet til f.eks. `C:\Users\<deg>\OneDrive\zynox-hive`.
 3. Lag `.env` i rotmappa (kopi av `env`) og fyll inn ekte `ANTHROPIC_API_KEY` og `ZYNOX_PASSWORD`.
@@ -7,10 +16,3 @@
    - Hiven starter nå, og hver gang du logger inn.
    - Dashboard: http://localhost:7474
 5. Stopp: `windows\stop_hive.bat`. Skru av autostart: `windows\uninstall_autostart.bat`.
-
-## Hvisk
-
-- Private meldinger: http://localhost:8787, eller HVISK-knappen øverst i dashboardet.
-- Starter og stopper sammen med Hive. Krever [Node.js](https://nodejs.org) 20 eller nyere. Uten Node starter Hive som før, bare uten Hvisk.
-- Kjører bare på denne PC-en. Stopper du Hvisk, går meldinger som ikke er hentet, tapt.
-- Mer: `hvisk/README.md`.
