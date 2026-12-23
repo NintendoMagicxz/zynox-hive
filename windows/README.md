@@ -15,6 +15,8 @@ Slik setter du opp:
 4. Dobbeltklikk `windows\install_autostart.bat`.
    - Hiven starter nå, og hver gang du logger inn.
    - Dashboard: http://localhost:7474
+   - Første start kan ta noen minutter.
+   - Bare denne PC-en når Hive. Vil du åpne den fra andre enheter på nettet ditt, legg `HOST=0.0.0.0` i `.env` og velg et sterkt passord.
 5. Stopp: `windows\stop_hive.bat`. Skru av autostart: `windows\uninstall_autostart.bat`.
 
 ## HiveNet Seek

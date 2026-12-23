@@ -11,7 +11,7 @@ if %errorlevel%==0 goto open
 
 REM First run: make a private Python environment and install what the hive needs.
 if not exist ".venv\Scripts\pythonw.exe" (
-  echo [ZynoX] First start: setting up Python environment...
+  echo [ZynoX] First start: setting up Python. This can take a few minutes, please wait...
   py -3 -m venv .venv || python -m venv .venv
   ".venv\Scripts\python.exe" -m pip install --quiet -r requirements.txt
 )

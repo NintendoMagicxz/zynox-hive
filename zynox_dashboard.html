@@ -185,7 +185,7 @@ header {
 
 #hvisk-link { text-decoration: none; }
 #hvisk-link:hover, #hvisk-link:focus-visible { color: var(--accent); border-color: var(--accent); }
-#hvisk-link[hidden] { display: none; }
+.status-pill[hidden] { display: none; }
 
 .dot {
   width: 7px; height: 7px;
@@ -719,9 +719,11 @@ async function checkStatus() {
   try {
     const r = await fetch('/api/status');
     const s = await r.json();
-    setDot('net',    s.internet, s.internet ? 'ONLINE' : 'OFFLINE');
+    setDot('net',    s.online, s.online ? 'ONLINE' : 'OFFLINE');
+    // Only servers that can use Ollama report it
+    document.getElementById('dot-ollama').parentElement.hidden = !('ollama' in s);
     setDot('ollama', s.ollama,   s.ollama   ? 'OLLAMA' : 'NO OLLAMA');
-    setDot('engine', s.internet && s.api_key, s.engine.toUpperCase());
+    setDot('engine', s.online && s.api_key, s.engine.toUpperCase());
   } catch(e) {
     setDot('net', false, 'SERVER?');
   }
