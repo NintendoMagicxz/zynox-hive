@@ -6,6 +6,7 @@ Never hardcode secrets in this file.
 """
 
 import os, json, datetime, requests
+from concurrent.futures import ThreadPoolExecutor
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 
@@ -20,7 +21,9 @@ except ImportError:
 app = Flask(__name__, static_folder=None)
 CORS(app)
 
-CLAUDE_MODEL   = "claude-sonnet-4-20250514"
+CLAUDE_MODEL   = os.getenv("CLAUDE_MODEL", "claude-sonnet-5-5")
+OLLAMA_URL     = os.getenv("OLLAMA_URL", "http://localhost:11434/api/chat")
+OLLAMA_MODEL   = os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
 CLAUDE_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 ZYNOX_PASSWORD = os.getenv("ZYNOX_PASSWORD", "ZynoX123")
 ZAPIER_URL     = os.getenv("ZAPIER_WEBHOOK_URL", "")
@@ -67,14 +70,36 @@ def make_token():
     import random, time
     return str(random.random()) + str(time.time())
 
-def call_claude(system, user):
+def call_claude(system, user, messages=None, max_tokens=600):
     headers = {"x-api-key": CLAUDE_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"}
     r = requests.post("https://api.anthropic.com/v1/messages", headers=headers, json={
-        "model": CLAUDE_MODEL, "max_tokens": 600,
-        "system": system, "messages": [{"role": "user", "content": user}]
-    }, timeout=60)
+        "model": CLAUDE_MODEL, "max_tokens": max_tokens,
+        "system": system, "messages": messages or [{"role": "user", "content": user}]
+    }, timeout=90)
     r.raise_for_status()
-    return r.json()["content"][0]["text"].strip()
+    return "".join(b.get("text", "") for b in r.json()["content"] if b.get("type") == "text").strip()
+
+def call_ollama(system, messages):
+    r = requests.post(OLLAMA_URL, json={
+        "model": OLLAMA_MODEL, "stream": False,
+        "messages": [{"role": "system", "content": system}] + messages
+    }, timeout=120)
+    r.raise_for_status()
+    return r.json()["message"]["content"].strip()
+
+def chat_reply(system, messages):
+    """Claude first, local Ollama as offline fallback. Returns (text, engine)."""
+    if CLAUDE_API_KEY:
+        try:
+            return call_claude(system, None, messages=messages, max_tokens=900), "claude"
+        except Exception as e:
+            claude_err = e
+    else:
+        claude_err = "ANTHROPIC_API_KEY mangler"
+    try:
+        return call_ollama(system, messages), "ollama"
+    except Exception as e:
+        return f"Ingen motor svarer. Claude: {claude_err} | Ollama: {e}", "error"
 
 def run_agent(agent, prompt):
     try:
@@ -109,7 +134,7 @@ def index():
 
 @app.route("/api/status")
 def status():
-    return jsonify({"online": True, "api_key": bool(CLAUDE_API_KEY), "telegram": bool(TG_TOKEN and TG_CHAT), "zapier": bool(ZAPIER_URL), "engine": "Claude API" if CLAUDE_API_KEY else "No API key", "version": "2.1-cloud"})
+    return jsonify({"online": True, "api_key": bool(CLAUDE_API_KEY), "telegram": bool(TG_TOKEN and TG_CHAT), "zapier": bool(ZAPIER_URL), "engine": "Claude API" if CLAUDE_API_KEY else "No API key", "version": "2.2-chat", "model": CLAUDE_MODEL})
 
 @app.route("/api/login", methods=["POST"])
 def login():
@@ -151,6 +176,7 @@ def history():
     try:
         with open(LOG_FILE) as f:
             log = json.load(f)
+        log = [e for e in log if e.get("type") != "chat"]
         return jsonify(list(reversed(log[-20:])))
     except Exception:
         return jsonify([])
@@ -167,6 +193,73 @@ def single_agent():
     if not agent:
         return jsonify({"error": "Unknown agent"}), 400
     return jsonify({"result": run_agent(agent, prompt)})
+
+# ── Chat window (Sfære / Hive Chat) ─────────────────────────────
+
+CHAT_STYLE = ("\n\nYou are now talking live with Tim (Nintendo) in his chat command window on the Sfære page. "
+              "Reply in the language he writes in (usually Norwegian). Be short, direct and useful; "
+              "no JSON unless he asks for it.")
+CLAUDE_CHAT_SYSTEM = ("You are Claude, made by Anthropic, talking with Tim Cato Nintendo Henriksen (Nintendo) "
+                      "from Oslo in his chat command window inside ZynoX Hive, his personal Jarvis-style AI hive "
+                      "with the agents Scout, Strategist, Writer, Edge, Nintendo and Judge. Reply in the language "
+                      "he writes in (usually Norwegian). Be warm, direct and concrete.")
+
+def clean_history(raw):
+    """Keep the last 20 turns, alternating user/assistant, starting with user."""
+    out = []
+    for m in (raw or [])[-20:]:
+        role = m.get("role")
+        text = str(m.get("content", "")).strip()
+        if role not in ("user", "assistant") or not text:
+            continue
+        if out and out[-1]["role"] == role:
+            out[-1]["content"] += "\n\n" + text
+        else:
+            out.append({"role": role, "content": text})
+    while out and out[0]["role"] != "user":
+        out.pop(0)
+    return out
+
+@app.route("/api/chat", methods=["POST"])
+def chat():
+    token = request.headers.get("x-session-token", "")
+    if token not in sessions:
+        return jsonify({"error": "Not authenticated"}), 401
+    data = request.json or {}
+    message = str(data.get("message", "")).strip()
+    target = data.get("target", "claude")
+    if not message:
+        return jsonify({"error": "Tom melding"}), 400
+    messages = clean_history(data.get("history")) + [{"role": "user", "content": message}]
+    messages = clean_history(messages)
+
+    if target == "claude":
+        speakers = [{"id": "claude", "name": "Claude", "emoji": "✦", "system": CLAUDE_CHAT_SYSTEM}]
+    elif target == "all":
+        speakers = [dict(a, system=a["role"] + CHAT_STYLE) for a in AGENTS]
+    else:
+        agent = next((a for a in AGENTS if a["id"] == target), None)
+        if not agent:
+            return jsonify({"error": "Ukjent agent"}), 400
+        speakers = [dict(agent, system=agent["role"] + CHAT_STYLE)]
+
+    def answer(sp):
+        text, engine = chat_reply(sp["system"], messages)
+        return {"id": sp["id"], "name": sp["name"], "emoji": sp["emoji"], "text": text, "engine": engine}
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        replies = list(pool.map(answer, speakers))
+    log_to_file({"timestamp": datetime.datetime.now().isoformat(), "type": "chat",
+                 "target": target, "message": message, "replies": replies})
+    return jsonify({"replies": replies})
+
+@app.route("/hive_chat.js")
+def hive_chat_js():
+    return send_from_directory(".", "hive_chat.js", mimetype="application/javascript")
+
+@app.route("/chat")
+def hive_chat_page():
+    return send_from_directory(".", "hive_chat.html")
 
 if __name__ == "__main__":
     print(f"\n  ZynoX Hive Cloud Server")
