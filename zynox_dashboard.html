@@ -183,6 +183,10 @@ header {
   color: var(--muted);
 }
 
+#hvisk-link { text-decoration: none; }
+#hvisk-link:hover, #hvisk-link:focus-visible { color: var(--accent); border-color: var(--accent); }
+.status-pill[hidden] { display: none; }
+
 .dot {
   width: 7px; height: 7px;
   border-radius: 50%;
@@ -562,6 +566,10 @@ header {
       <div class="header-sub">AGENT HIVE — COMMAND CENTER</div>
     </div>
     <div class="header-right">
+      <a class="status-pill" id="hvisk-link" href="http://localhost:8787" target="_blank" rel="noopener" hidden>
+        <span class="dot" id="dot-hvisk"></span>
+        <span>HVISK</span>
+      </a>
       <div class="status-pill">
         <span class="dot" id="dot-net"></span>
         <span id="lbl-net">CHECKING</span>
@@ -711,9 +719,11 @@ async function checkStatus() {
   try {
     const r = await fetch('/api/status');
     const s = await r.json();
-    setDot('net',    s.internet, s.internet ? 'ONLINE' : 'OFFLINE');
+    setDot('net',    s.online, s.online ? 'ONLINE' : 'OFFLINE');
+    // Only servers that can use Ollama report it
+    document.getElementById('dot-ollama').parentElement.hidden = !('ollama' in s);
     setDot('ollama', s.ollama,   s.ollama   ? 'OLLAMA' : 'NO OLLAMA');
-    setDot('engine', s.internet && s.api_key, s.engine.toUpperCase());
+    setDot('engine', s.online && s.api_key, s.engine.toUpperCase());
   } catch(e) {
     setDot('net', false, 'SERVER?');
   }
@@ -726,6 +736,20 @@ function setDot(id, on, label) {
 }
 checkStatus();
 setInterval(checkStatus, 10000);
+
+// ── Hvisk ── own service on this PC, so the button only shows when Hive is opened here
+if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+  const link = document.getElementById('hvisk-link');
+  link.hidden = false;
+  const checkHvisk = async () => {
+    // no-cors: the answer can't be read, only whether something answered
+    const up = await fetch(link.href, { mode: 'no-cors', cache: 'no-store' }).then(() => true, () => false);
+    document.getElementById('dot-hvisk').className = 'dot ' + (up ? 'on' : 'off');
+    link.title = up ? 'Åpne Hvisk' : 'Hvisk kjører ikke. Start med windows\\start_hive.bat (krever Node.js 20 eller nyere).';
+  };
+  checkHvisk();
+  setInterval(checkHvisk, 10000);
+}
 
 // ── Build agent roster ──
 function buildRoster() {

@@ -27,6 +27,8 @@ ZAPIER_URL     = os.getenv("ZAPIER_WEBHOOK_URL", "")
 TG_TOKEN       = os.getenv("TELEGRAM_BOT_TOKEN", "")
 TG_CHAT        = os.getenv("TELEGRAM_CHAT_ID", "")
 PORT           = int(os.getenv("PORT", 7474))
+# On a Windows PC only this machine can reach Hive; in the cloud it must listen on all networks.
+HOST           = os.getenv("HOST") or ("127.0.0.1" if os.name == "nt" else "0.0.0.0")
 LOG_FILE       = "zynox_log.json"
 
 sessions = set()
@@ -171,4 +173,4 @@ if __name__ == "__main__":
     print(f"  API Key : {'OK' if CLAUDE_API_KEY else 'MISSING'}")
     print(f"  Password: SET")
     print(f"  Port    : {PORT}\n")
-    app.run(host="0.0.0.0", port=PORT, debug=False)
+    app.run(host=HOST, port=PORT, debug=False)
