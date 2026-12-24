@@ -9,6 +9,7 @@ Et eget Discord-program for private meldinger med ID i stedet for navn, og innle
 2. Gå til **Bot**, trykk **Reset Token** og kopier tokenet. Ingen «Privileged Gateway Intents» trengs.
 3. Dobbeltklikk `Blackordia.exe` og lim inn tokenet. Det spørres bare om første gang.
    Programmet er ikke signert, så Windows kan advare. Velg da **Mer info** og **Kjør likevel**.
+   Starter det ikke, og du har Node.js 22.2 eller nyere, kan du bruke `start-med-node.bat` i stedet.
 4. Åpne lenken programmet skriver ut, og legg Blackordia til i serveren din.
 5. Skriv `/blackordia start` i Discord.
 
@@ -52,7 +53,7 @@ Nye meldinger varsles i DM uten å si hvem eller hva. De regnes som lest når du
 
 ## For utviklere
 
-`npm test` kjører testene, `npm start` kjører fra kildekoden (Node.js 22.2 eller nyere), og `npm install` og `npm run build` lager `dist/Blackordia.exe`.
+`npm test` kjører testene, `npm start` kjører fra kildekoden (Node.js 22.2 eller nyere), og `npm install` og `npm run build` lager `dist/Blackordia.exe`. `npm run smoke` starter det ferdige programmet mot en etterlignet Discord.
 
 Innstillinger leses fra miljøet eller `%LOCALAPPDATA%\blackordia\innstillinger.env`: `DISCORD_TOKEN`, `BLACKORDIA_DATA` (datamappen) og `HVISK_URL`. Med den siste, for eksempel `http://127.0.0.1:8787`, brukes en Hvisk-server, så du også kan skrive med folk i nettutgaven av Hvisk. De får ikke vite at du leser i Discord.
 
