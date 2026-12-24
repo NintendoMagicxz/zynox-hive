@@ -15,6 +15,11 @@ Et eget Discord-program for private meldinger med ID i stedet for navn, og innle
 
 Bruk et eget token, ikke tokenet til en annen bot. Tokenet gir full kontroll over boten: del det aldri, og legg det aldri i repoet. Kommer det på avveie, trykk Reset Token igjen.
 
+## Kjør hele tiden
+
+Dobbeltklikk `start-alltid.bat`. Blackordia starter da nå og hver gang du logger inn i Windows, og starter igjen av seg selv hvis det stopper. Mister PC-en nettet, kobler det til igjen når nettet er tilbake. Vinduet må stå åpent, men kan minimeres. PC-en må ikke gå i dvale.
+Lukk vinduet for å stoppe nå. `stopp-autostart.bat` skrur av oppstart med Windows.
+
 ## Hva den kan
 
 | Kommando | Hva den gjør |

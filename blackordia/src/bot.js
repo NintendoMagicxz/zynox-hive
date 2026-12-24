@@ -13,7 +13,15 @@ import { openStores } from './store.js';
 
 const ask = async q => { const rl = createInterface({ input: process.stdin, output: process.stdout }); try { return (await rl.question(q)).trim(); } finally { rl.close(); } };
 // Vinduet lukker seg når programmet slutter, så feilen må kunne leses først.
-const quit = async msg => { console.error('\n' + msg); if (process.stdin.isTTY && process.platform === 'win32') await ask('\nTrykk Enter for å lukke.'); process.exit(1); };
+// Kode 3 betyr at det ikke hjelper å starte på nytt, se start-alltid.bat.
+const quit = async msg => { console.error('\n' + msg); if (process.stdin.isTTY && process.platform === 'win32') await ask('\nTrykk Enter for å lukke.'); process.exit(3); };
+// Venter på nettet i stedet for å gi opp, for eksempel rett etter at PC-en er slått på.
+const patient = async job => {
+  for (let wait = 5; ; wait = Math.min(wait * 2, 60)) {
+    try { return await job(); } catch (e) { if (e.status && e.status < 500) throw e; console.log(`Får ikke kontakt med Discord. Prøver igjen om ${wait} sekunder.`); }
+    await new Promise(ok => setTimeout(ok, wait * 1000));
+  }
+};
 
 async function main() {
   process.title = 'Blackordia';
@@ -35,8 +43,8 @@ async function main() {
   }
   const api = discordApi(token);
   let app, gate;
-  try { app = await api('GET', '/applications/@me'); gate = await api('GET', '/gateway/bot'); } catch (e) {
-    return quit(e.status === 401 ? 'Discord godtok ikke tokenet. Lag et nytt' + (isNew ? ' og prøv igjen.' : ', og slett ' + envFile) : 'Fikk ikke kontakt med Discord: ' + e.message);
+  try { app = await patient(() => api('GET', '/applications/@me')); gate = await patient(() => api('GET', '/gateway/bot')); } catch (e) {
+    return quit(e.status === 401 ? 'Discord godtok ikke tokenet. Lag et nytt' + (isNew ? ' og prøv igjen.' : ', og slett ' + envFile) : 'Discord sa nei: ' + e.message);
   }
   if (isNew) {
     // Vi erstatter alle kommandoene til programmet vi logger inn som. Tokenet til en annen bot ville ødelagt den.
@@ -54,7 +62,7 @@ async function main() {
   const bot = new Blackordia({ api, relay, stores: await openStores(dir), owners });
   bot.app = app.id;
   await bot.load(); bot.startClock();
-  await api('PUT', `/applications/${app.id}/commands`, COMMANDS);
+  await patient(() => api('PUT', `/applications/${app.id}/commands`, COMMANDS));
 
   const gateway = new Gateway({
     token, url: gate.url, onFatal: quit,
@@ -67,4 +75,4 @@ async function main() {
   console.log(`\nLegg Blackordia til i en Discord-server:\nhttps://discord.com/oauth2/authorize?client_id=${app.id}&scope=bot+applications.commands&permissions=0`);
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, async () => { gateway.stop(); await bot.stop(); process.exit(0); });
 }
-main().catch(e => quit('Blackordia stoppet: ' + e.message));
+main().catch(e => { console.error('Blackordia stoppet: ' + e.message); process.exit(1); });
