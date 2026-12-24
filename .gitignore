@@ -4,3 +4,8 @@ __pycache__/
 *.pyc
 *.log
 zynox_log.json
+# ZynoX Wallet: never commit keys, keystores or seed phrases
+*keystore*.json
+*.key
+seed*.txt
+zynox-ledger.json
