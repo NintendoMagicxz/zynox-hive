@@ -3,6 +3,8 @@ import * as C from './crypto.js';
 
 export const TTLS = [[30, '30 sekunder'], [300, '5 minutter'], [3600, '1 time'], [86400, '1 døgn']];
 const okTtl = t => TTLS.some(x => x[0] === t) ? t : 86400;
+// En delt posisjon: et punkt (exact) eller et sted med navn
+export const okLoc = l => l && Number.isFinite(l.lat) && Number.isFinite(l.lon) && Math.abs(l.lat) <= 90 && Math.abs(l.lon) <= 180 ? { lat: +l.lat.toFixed(5), lon: +l.lon.toFixed(5), name: String(l.name || '').slice(0, 80), exact: !!l.exact } : null;
 const GIVE_UP = 7 * 864e5;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -74,7 +76,7 @@ export class Client extends EventTarget {
       const img = typeof p.img === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.img) ? p.img : null;
       c ||= s.contacts[e.from] = { id: e.from, pub: e.pub, nick: '', status: 'request', ttl: okTtl(p.ttl) };
       c.claimed = String(p.name || '').slice(0, 40);
-      s.msgs.push({ mid: e.mid, peer: e.from, text: String(p.text || '').slice(0, 4000), img, at: Date.now(), ttl: okTtl(p.ttl), unread: true });
+      s.msgs.push({ mid: e.mid, peer: e.from, text: String(p.text || '').slice(0, 4000), img, loc: okLoc(p.loc), at: Date.now(), ttl: okTtl(p.ttl), unread: true });
     }
   }
 
@@ -92,10 +94,10 @@ export class Client extends EventTarget {
   }
   setStatus(id, status) { this.s.contacts[id].status = status; if (status === 'blocked') this.forget(id); else { this.save(); this.emit(); } }
   forget(id) { const s = this.s; s.msgs = s.msgs.filter(m => m.peer !== id); s.outbox = s.outbox.filter(o => o.peer !== id); this.save(); this.emit(); }
-  send(peer, { text = '', img = null }) {
+  send(peer, { text = '', img = null, loc = null }) {
     const s = this.s, ttl = s.contacts[peer].ttl, mid = C.newId();
-    s.msgs.push({ mid, peer, text, img, ttl, at: Date.now(), out: true, st: 'wait' });
-    s.outbox.push({ mid, peer, at: Date.now(), payload: { t: 'msg', text, img, ttl, name: s.me.name } });
+    s.msgs.push({ mid, peer, text, img, loc, ttl, at: Date.now(), out: true, st: 'wait' });
+    s.outbox.push({ mid, peer, at: Date.now(), payload: { t: 'msg', text, img, loc, ttl, name: s.me.name } });
     this.save(); this.emit(); return this.flush();
   }
   markRead(peer, only) { // only: bare disse meldings-ID-ene

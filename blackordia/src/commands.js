@@ -14,6 +14,7 @@ export const COMMANDS = [
   { name: 'blackordia', type: 1, description: 'Meldinger med ID i stedet for navn', options: [
     sub('start', 'Lag en Blackordia-ID'), sub('id', 'Vis ID-en og QR-koden din, bare for deg'), sub('del', 'Vis ID-en din for alle i kanalen'),
     sub('send', 'Send en melding eller et bilde', to, text('tekst', 'Meldingen', { max_length: 4000 }), photo()),
+    sub('posisjon', 'Del et sted eller en posisjon på kart med en kontakt', to, text('sted', 'Omtrentlig: by eller tettsted', { autocomplete: true, max_length: 80 }), text('punkt', 'Nøyaktig: koordinater eller en kartlenke', { max_length: 1000 })),
     sub('innboks', 'Vis samtaler og uleste meldinger'),
     sub('kontakt', 'Endre en kontakt og se sikkerhetskoden', to, text('navn', 'Hva du vil kalle kontakten', { max_length: 40 }), pick('forsvinner', 'Hvor lenge nye meldinger varer', TTLS)),
     sub('navn', 'Velg navnet mottakere ser', text('navn', 'La stå tomt for å fjerne det', { max_length: 40 })),

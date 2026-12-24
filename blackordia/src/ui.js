@@ -1,10 +1,12 @@
 // Små byggeklosser for svar til Discord.
 import { TTLS } from '../lib/client.js';
 import { showId, unb64 } from '../lib/crypto.js';
+import { locTitle, mapFile, mapLink } from './location.js';
 
 export const PRIVATE = 64;
 export const none = { parse: [] };
 export const userError = msg => Object.assign(Error(msg), { user: true }); // vises til brukeren
+export const linkBtn = (label, url) => ({ type: 2, style: 5, label, url });
 export const btn = (label, custom_id, style = 2) => ({ type: 2, style, label: String(label).slice(0, 80), custom_id });
 export const row = (...components) => ({ type: 1, components });
 export const say = (content, ...components) => ({ content, components, embeds: [], allowed_mentions: none });
@@ -31,12 +33,13 @@ export function batches(msgs, from, color) {
   const out = [];
   let size = 0;
   for (const m of msgs) {
-    const parts = chunks(m.text).map(description => ({ description }));
+    // Teksten i en posisjon er bare til klienter uten kart.
+    const parts = m.loc ? [{ title: 'Posisjon', url: mapLink(m.loc), description: plain(locTitle(m.loc)), image: { url: 'attachment://kart.png' }, file: mapFile(m.loc) }] : chunks(m.text).map(description => ({ description }));
     if (m.img) parts.push({ image: { url: 'attachment://bilde.jpg' }, file: photoFile(m.img) });
     if (!parts.length) parts.push({ description: '(tom melding)' });
     for (const { file, ...embed } of parts) {
       let b = out.at(-1); const n = (embed.description?.length || 0) + from.length;
-      if (!b || b.files.length || file || b.ttl !== m.ttl || b.embeds.length === 10 || size + n > 5500) { out.push(b = { embeds: [], ttl: m.ttl, mids: [], files: file ? [file] : [] }); size = 0; }
+      if (!b || b.files.length || file || b.ttl !== m.ttl || b.embeds.length === 10 || size + n > 5500) { out.push(b = { embeds: [], ttl: m.ttl, mids: [], files: file ? [file] : [], link: m.loc && mapLink(m.loc) }); size = 0; }
       size += n;
       b.embeds.push({ ...embed, author: { name: from }, color, timestamp: new Date(m.at).toISOString() });
     }

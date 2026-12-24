@@ -1,10 +1,12 @@
 // Selve programmet: hver Discord-bruker får sin egen meldingsklient. Meldinger leses bare når brukeren trykker Vis.
+import { randomUUID } from 'node:crypto';
 import { Client } from '../lib/client.js';
 import { showId, newVault, openVault } from '../lib/crypto.js';
-import { Nearby } from './nearby.js';
+import { Nearby, findPlaces } from './nearby.js';
 import { fetchPhoto, isPhoto } from './photos.js';
 import { qrPng } from './qr.js';
-import { PRIVATE, THEMES, batches, btn, colorOf, input, nameOf, none, photoFile, plain, row, say, ttlName, userError } from './ui.js';
+import { locTitle, mapFile, mapLink, readPoint } from './location.js';
+import { PRIVATE, THEMES, batches, btn, colorOf, input, linkBtn, nameOf, none, photoFile, plain, row, say, ttlName, userError } from './ui.js';
 
 const TOKEN_LIFE = 14 * 60e3, OPEN_FOR = 3 * 60e3, ALBUM_FOR = 5 * 60e3, DAY = 864e5, MAX_USERS = 500, MAX_ALBUM = 10, TRIES = 5;
 const STATUS = { wait: 'venter', sent: 'sendt', read: 'lest', failed: 'ikke sendt' };
@@ -12,6 +14,7 @@ const INTRO = 'Du får en Blackordia-ID, så andre kan nå deg uten å vite hvem
 const HELP = `**Meldinger**
 \`/blackordia id\` viser ID-en og QR-koden din, \`del\` viser ID-en i kanalen med en «Skriv til meg»-knapp
 \`/blackordia send\` sender tekst eller bilde, \`innboks\` viser samtaler
+\`/blackordia posisjon\` deler et sted eller et punkt på kart
 \`/blackordia kontakt\` gir navn, setter levetid og viser sikkerhetskoden
 
 **I nærheten (18+)**
@@ -22,7 +25,7 @@ const HELP = `**Meldinger**
 \`/blackordia navn\`, \`album\`, \`las\`, \`pause\` og \`innstillinger\`
 \`/blackordia slett\` sletter ID-en og alt som er lagret om deg`;
 // Må trykkes på nytt etter opplåsing: Discord kan ikke åpne et skjema rett etter et annet, og et menyvalg følger ikke med.
-const AGAIN = new Set(['svar', 'skriv', 'n.kom', 'albslett', 'n.kvalg']);
+const AGAIN = new Set(['delpos', 'svar', 'skriv', 'n.kom', 'albslett', 'n.kvalg']);
 
 export class Blackordia {
   // api: se gateway.js. relay(req) -> svar fra meldingstjeneren. stores: se store.js. owners: Discord-ID-er som ser rapporter
@@ -171,6 +174,7 @@ export class Blackordia {
       const gone = await this.erase(u);
       return this.edit(i, say('Alt er slettet.' + (gone ? '' : ' Meldingstjeneren svarte ikke, så ID-en kan ligge der til den startes på nytt.')));
     }
+    if (act === 'delpos') return this.shareLocation(i, u, peer);
     if (act === 'laspa') return this.setLock(i, u);
     if (act === 'lasav') { s.discord.lock = null; await client.save(); return this.reply(i, 7, say('Kodelåsen er av.')); }
     if (act === 'alb') return this.openAlbum(i, u, peer === 'ny');
@@ -193,7 +197,7 @@ export class Blackordia {
   }
   suggest(i, u) {
     const o = i.data.options[0].options.find(x => x.focused), q = String(o.value).toLowerCase(), digits = q.replace(/\D/g, '');
-    if (i.data.name === 'nær') return this.reply(i, 8, { choices: this.nearby.suggest(q) });
+    if (o.name === 'sted') return this.reply(i, 8, { choices: this.nearby.suggest(q) });
     // Er appen låst, skal ikke kontaktene vises i forslagene.
     const s = u?.client.s, open = s && (!s.discord.lock || u.openUntil > Date.now());
     const list = Object.values(open ? s.contacts : {}).filter(c => c.status !== 'blocked' && (nameOf(c).toLowerCase().includes(q) || digits && c.id.includes(digits)));
@@ -217,6 +221,7 @@ export class Blackordia {
     if (cmd === 'start' || cmd === 'id') return this.reply(i, 4, { ...say(`Din Blackordia-ID er **${mine}**${d.paused ? '\nDu er på pause, så ingen kan finne deg.' : ''}`), flags: PRIVATE, attachments: [{ id: 0, filename: 'qr.png' }] }, [{ name: 'qr.png', data: qrPng(s.me.id), type: 'image/png' }]);
     if (cmd === 'del') return this.reply(i, 4, { allowed_mentions: none, embeds: [{ title: 'Skriv til meg på Blackordia', description: `ID: **${mine}**`, color: colorOf(s) }], components: [row(btn('Skriv til meg', 'skriv:' + s.me.id, 1))] });
     if (cmd === 'send') return this.send(i, u, o.til, o.tekst, o.bilde);
+    if (cmd === 'posisjon') return this.previewLocation(i, u, o);
     if (cmd === 'slett') return this.whisper(i, 'Dette sletter ID-en din, kontaktene, meldingene, albumet, profilen og innleggene dine med en gang. Det kan ikke angres.\n\nVil du bare være i fred en stund, bruk `/blackordia pause`.', row(btn('Slett alt', 'slettalt', 4)));
     if (cmd === 'navn') {
       s.me.name = (o.navn || '').trim().slice(0, 40); await client.save();
@@ -273,6 +278,29 @@ export class Blackordia {
       : `Sendt til ${plain(nameOf(c))}. Den forsvinner ${ttlName(c.ttl)} etter at den er lest.`));
   }
 
+  // Ingenting sendes før brukeren har sett kartet og trykket Del.
+  async previewLocation(i, u, o) {
+    await this.defer(i);
+    if (!o.sted === !o.punkt) throw userError('Velg enten et sted (omtrentlig) eller et punkt (nøyaktig).');
+    let loc;
+    if (o.punkt) loc = readPoint(o.punkt);
+    else { const p = findPlaces(o.sted, 1)[0]; if (!p) throw userError('Fant ikke stedet. Velg et fra listen.'); loc = { lat: p[2], lon: p[3], name: p[0], exact: false }; }
+    const c = await this.contact(u, o.til), id = randomUUID();
+    u.location = { id, loc, peer: c.id, until: Date.now() + 10 * 60e3 };
+    return this.edit(i, { content: `Dette deler du med **${plain(nameOf(c))}**: ${loc.exact ? 'det nøyaktige punktet' : 'stedet, ikke hvor du er'}. Discord og den som driver Blackordia kan også se det. Det deles én gang og følger ikke med deg videre.`, embeds: [{ description: plain(locTitle(loc)), image: { url: 'attachment://kart.png' }, color: colorOf(u.client.s) }], components: [row(btn('Del', 'delpos:' + id, 1), btn('Avbryt', 'delpos:nei'))], allowed_mentions: none }, [mapFile(loc)]);
+  }
+  async shareLocation(i, u, id) {
+    await this.reply(i, 6);
+    const l = u.location; u.location = null;
+    if (id === 'nei') return this.edit(i, say('Ikke delt.'));
+    if (l?.id !== id || l.until < Date.now()) return this.edit(i, say('Kartet er for gammelt. Kjør kommandoen på nytt.'));
+    const c = u.client.s.contacts[l.peer];
+    if (c?.status !== 'ok') return this.edit(i, say('Fant ikke kontakten.'));
+    if (u.client.s.discord.paused) return this.edit(i, say('Du er på pause. Skru den av med `/blackordia pause`.'));
+    await u.client.send(c.id, { text: `Posisjon: ${locTitle(l.loc)}\n${mapLink(l.loc)}`, loc: l.loc });
+    return this.edit(i, say(`Delt med ${plain(nameOf(c))}. Forsvinner ${ttlName(c.ttl)} etter at den er sett.`));
+  }
+
   async show(i, u, peer) {
     await this.reply(i, 6);
     let problem;
@@ -288,7 +316,7 @@ export class Blackordia {
       for (const b of batches(fresh, nameOf(c).slice(0, 80), colorOf(s))) {
         // Svar som bare du ser, kan boten bare slette i 15 minutter. De går derfor senest da.
         const at = Date.now() + (hidden ? Math.min(b.ttl * 1000, TOKEN_LIFE) : b.ttl * 1000);
-        const body = { content: `Forsvinner <t:${Math.ceil(at / 1000)}:R>`, embeds: b.embeds, components: first ? [row(btn('Svar', 'svar:' + peer, 1), btn('Blokker', 'blokk:' + peer))] : [], allowed_mentions: none };
+        const body = { content: `Forsvinner <t:${Math.ceil(at / 1000)}:R>`, embeds: b.embeds, components: [...(first ? [row(btn('Svar', 'svar:' + peer, 1), btn('Blokker', 'blokk:' + peer))] : []), ...(b.link ? [row(linkBtn('Åpne i OpenStreetMap', b.link))] : [])], allowed_mentions: none };
         const sent = first ? await this.edit(i, body, b.files) : await this.api('POST', this.hook(i), hidden ? { ...body, flags: PRIVATE } : body, b.files);
         d.del.push({ at, path: hidden ? this.hook(i, '/messages/' + (first ? '@original' : sent.id)) : `/channels/${i.message.channel_id || i.channel_id}/messages/${first ? i.message.id : sent.id}` });
         first = false;

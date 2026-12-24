@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import * as path from 'node:path';
 import { Relay } from '../lib/relay.js'; import { Client, memoryStore } from '../lib/client.js';
-import { Blackordia } from '../src/blackordia.js'; import { COMMANDS } from '../src/commands.js'; import { plain, batches } from '../src/ui.js'; import { cleanJpeg, fetchPhoto } from '../src/photos.js'; import { roughly, km, findPlaces } from '../src/nearby.js'; import { qrPng } from '../src/qr.js'; import { openStores } from '../src/store.js'; import { discordApi, Gateway } from '../src/gateway.js';
+import { Blackordia } from '../src/blackordia.js'; import { COMMANDS } from '../src/commands.js'; import { plain, batches } from '../src/ui.js'; import { cleanJpeg, fetchPhoto } from '../src/photos.js'; import { roughly, km, findPlaces } from '../src/nearby.js'; import { qrPng } from '../src/qr.js'; import { readPoint, mapLink } from '../src/location.js'; import { drawMap } from '../src/map.js'; import { openStores } from '../src/store.js'; import { discordApi, Gateway } from '../src/gateway.js';
 
 const until = async f => { for (let i = 0; i < 400; i++) { const x = await f(); if (x) return x; await new Promise(r => setTimeout(r, 25)); } assert.fail('tidsavbrudd: ' + f); };
 let n = 1000;
@@ -213,4 +213,21 @@ test('i nærheten: blokkering, utløp og sletting av konto rydder opp', async t 
 test('avstand er omtrentlig, og steder kan søkes opp', () => {
   assert.equal(roughly(3), 'Under 10 km unna'); assert.equal(roughly(34), 'Rundt 30 km unna'); assert.equal(roughly(312), 'Rundt 300 km unna');
   assert.ok(Math.abs(km({ lat: 59.9, lon: 10.7 }, { lat: 60.4, lon: 5.3 }) - 305) < 15); assert.equal(findPlaces('oslo')[0][0], 'Oslo'); assert.equal(findPlaces('tromsø')[0][1], 'NO');
+});
+test('posisjon deles først etter bekreftelse, og bare med den ene', async t => {
+  const { web, discord, join, bot } = await setup(t), a = await join('11'), b = await join('22');
+  const seen = await a.cmd('posisjon', { til: b.id, punkt: '59.9139, 10.7522' }); assert.equal(seen.flags, 64); assert.equal(seen.files[0].name, 'kart.png');
+  assert.equal(bot.users.get('22').client.s.msgs.length, 0); const id = ids(seen)[0];
+  assert.match((await a.click(seen, 'delpos:nei')).content, /Ikke delt/); assert.match((await a.click(seen, id)).content, /for gammelt/); assert.equal(bot.users.get('22').client.s.msgs.length, 0);
+  const two = await a.cmd('posisjon', { til: b.id, sted: 'Drammen (NO)' }); assert.match((await a.click(two, ids(two)[0])).content, /^Delt/); assert.match((await a.click(two, ids(two)[0])).content, /for gammelt/);
+  const [note] = await until(() => b.dms().length && b.dms()); assert.ok(!JSON.stringify(note).includes('Drammen'));
+  const shown = await b.click(note, 'godta:' + a.id); assert.equal(shown.embeds[0].description, 'Ved Drammen'); assert.equal(shown.files[0].name, 'kart.png'); assert.equal(shown.components.at(-1).components[0].style, 5);
+  await a.cmd('posisjon', { til: b.id }); assert.match([...discord.live.values()].map(m => m.content).join(), /enten et sted/);
+  const w = await a.cmd('posisjon', { til: web.s.me.id, punkt: '1 2' }); await a.click(w, ids(w)[0]); await until(() => /openstreetmap/.test(web.s.msgs[0]?.text));
+});
+test('posisjon leses fra tall og kartlenker, og ugyldige avvises', () => {
+  const at = s => { const l = readPoint(s); return [l.lat, l.lon]; };
+  for (const s of ['59.9139, 10.7522', '59,9139 10,7522', '59.9139,10.7522', 'https://www.google.com/maps/place/X/@1.5,2.5,17z/data=!3d59.9139!4d10.7522', 'https://www.google.com/maps/@59.9139,10.7522,15z', 'https://maps.google.com/?q=59.9139,10.7522', 'https://maps.apple.com/?ll=59.9139%2C10.7522', 'https://www.openstreetmap.org/#map=16/59.9139/10.7522', mapLink({ lat: 59.9139, lon: 10.7522, exact: true })]) assert.deepEqual(at(s), [59.9139, 10.7522], s);
+  assert.deepEqual(at('-33.9 -70'), [-33.9, -70]); for (const s of ['95, 10', 'hei', '1', 'https://maps.app.goo.gl/abc']) assert.throws(() => readPoint(s), e => e.user, s);
+  for (const [lat, lon] of [[59.9, 10.7], [90, 0], [-90, 180], [0, -180]]) assert.equal(drawMap({ lat, lon, exact: false }).subarray(1, 4).toString(), 'PNG');
 });

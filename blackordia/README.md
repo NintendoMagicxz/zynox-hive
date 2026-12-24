@@ -26,6 +26,7 @@ Lukk vinduet for å stoppe nå. `stopp-autostart.bat` skrur av oppstart med Wind
 | --- | --- |
 | `/blackordia id`, `del` | Viser ID og QR-kode for deg, eller ID-en i kanalen med knappen «Skriv til meg» |
 | `/blackordia send`, `innboks` | Tekst og bilder, uleste meldinger |
+| `/blackordia posisjon` | Deler et sted eller et nøyaktig punkt på kart, etter at du har sett over det |
 | `/blackordia kontakt` | Navn, levetid fra 30 sekunder til 1 døgn, og sikkerhetskode |
 | `/blackordia album` | Inntil 10 bilder bak en egen kode |
 | `/blackordia las` | Kodelås etter 3 minutter uten bruk |
@@ -44,6 +45,7 @@ Nye meldinger varsles i DM uten å si hvem eller hva. De regnes som lest når du
 - **Ikke ende-til-ende-kryptert.** Discord ser alt som skrives og leses, også koder til lås og album.
 - Den som driver Blackordia kan lese meldinger, og har ansvar for det som legges ut. Dataene er kryptert på disken, men nøkkelen ligger i samme datamappe. Albumet er i tillegg låst med albumkoden.
 - Innlegg er synlige for alle som bruker din Blackordia. Andre ser navnet ditt, ID-en din hvis de skriver til deg, og omtrent hvor langt unna stedet ditt er.
+- Posisjon deles bare når du selv velger det, med én kontakt og én gang. Programmet får verken posisjon eller IP-adresse fra Discord. Kartet tegnes i programmet. Trykker mottakeren «Åpne i OpenStreetMap», får den tjenesten se punktet.
 - Metadata fjernes fra bilder før de sendes videre, men Discord får originalen du laster opp.
 - Programmet sletter sine egne meldinger. Det hindrer ikke skjermbilder, og Discord kan ha egne kopier.
 - Nødbryteren sletter alt om deg, unntatt en eventuell utestenging. Aldersgrensen er en egenerklæring.
@@ -63,4 +65,4 @@ Nye meldinger varsles i DM uten å si hvem eller hva. De regnes som lest når du
 Innstillinger leses fra miljøet eller `%LOCALAPPDATA%\blackordia\innstillinger.env`: `DISCORD_TOKEN`, `BLACKORDIA_DATA` (datamappen) og `HVISK_URL`. Med den siste, for eksempel `http://127.0.0.1:8787`, brukes en Hvisk-server, så du også kan skrive med folk i nettutgaven av Hvisk. De får ikke vite at du leser i Discord.
 
 `lib/crypto.js`, `relay.js` og `client.js` er kopiert fra `hvisk/public/`, med små tillegg i `client.js`. Rettes noe i krypteringen der, må det rettes her også.
-`lib/qrcode.js` er [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT). `lib/places.json` bygger på data fra [GeoNames](https://www.geonames.org) (CC BY 4.0).
+`lib/qrcode.js` er [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT). `lib/places.json` bygger på data fra [GeoNames](https://www.geonames.org) (CC BY 4.0). `lib/world.json` er [world-atlas](https://github.com/topojson/world-atlas) (ISC), laget av kartdata fra Natural Earth. `lib/font.json` er bokstaver tegnet fra Liberation Sans (OFL 1.1).
