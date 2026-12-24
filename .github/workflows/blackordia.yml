@@ -1,0 +1,32 @@
+name: Blackordia
+on:
+  pull_request:
+    paths: ['blackordia/**', '.github/workflows/blackordia.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: blackordia
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Start programmet mot en etterlignet Discord
+        run: |
+          export BLACKORDIA_DATA="$RUNNER_TEMP/data" DISCORD_TOKEN=a.b.c
+          NODE_OPTIONS="--require ./smoke/fake-discord.cjs" timeout 60 ./dist/Blackordia.exe | tee out.txt
+          grep -q "RØYKTEST OK" out.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Blackordia
+          path: blackordia/dist/Blackordia.exe
+          compression-level: 9
