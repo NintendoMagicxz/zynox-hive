@@ -13,6 +13,10 @@ Nettlesere tillater bare kryptering over HTTPS, så `http://192.168.x.x` virker 
 tjeneste som kjører en Docker-container eller Node og gir deg en https-adresse. Kjør bare én instans.
 Sett `HOST=0.0.0.0`; `PORT` leses fra miljøet. Dockerfile følger med.
 
+## Discord
+
+En egen bot lar folk bruke Hvisk fra Discord, med svakere personvern. Se [discord/README.md](discord/README.md).
+
 ## Slik virker det
 
 - ID-en er 12 sifre regnet ut fra de offentlige nøklene dine. Klienten kontrollerer at nøklene passer til ID-en.

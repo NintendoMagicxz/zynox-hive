@@ -97,8 +97,8 @@ export class Client extends EventTarget {
     s.outbox.push({ mid, peer, at: Date.now(), payload: { t: 'msg', text, img, ttl, name: s.me.name } });
     this.save(); this.emit(); return this.flush();
   }
-  markRead(peer) {
-    const s = this.s, now = Date.now(), fresh = s.msgs.filter(m => m.peer === peer && m.unread);
+  markRead(peer, only) { // only: bare disse meldings-ID-ene
+    const s = this.s, now = Date.now(), fresh = s.msgs.filter(m => m.peer === peer && m.unread && (!only || only.includes(m.mid)));
     if (!fresh.length || s.contacts[peer].status !== 'ok') return;
     for (const m of fresh) { m.unread = false; m.exp = now + m.ttl * 1000; }
     s.outbox.push({ mid: C.newId(), peer, at: now, payload: { t: 'read', mids: fresh.map(m => m.mid) } });

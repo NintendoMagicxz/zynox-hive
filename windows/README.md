@@ -6,6 +6,7 @@ Hvisk følger med:
 - Starter og stopper sammen med Hive. Krever [Node.js](https://nodejs.org) 20 eller nyere. Uten Node starter Hive som før, bare uten Hvisk.
 - Kjører bare på denne PC-en. Stopper du Hvisk, går meldinger som ikke er hentet, tapt.
 - Mer: `hvisk/README.md`.
+- Discord-bot: dobbeltklikk `hvisk\discord\start.bat`. Oppsett: `hvisk/discord/README.md`.
 
 Slik setter du opp:
 
