@@ -53,6 +53,7 @@ window.NINTENDIA_FILES = [
 "music/daily/2026-12-22-snow-over-tenneth.md",
 "music/daily/2026-12-23-ishi-tango.md",
 "music/daily/2026-12-24-candle-in-the-window.md",
+"music/daily/2026-12-25-level-up-akkani.md",
 "nintendia-akkani/akkani-poster.jpg",
 "nintendia-akkani/akkani.html",
 "nintendia-arena-moba/nintendia-arena.html",
@@ -84,4 +85,4 @@ window.NINTENDIA_FILES = [
 "unreal-drager/nintendia_drager.py",
 "zynox-wallet/zynox_wallet.html"
 ];
-window.NINTENDIA_UPDATED = "2026-12-24";
+window.NINTENDIA_UPDATED = "2026-12-25";
