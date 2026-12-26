@@ -114,7 +114,7 @@ export class Blackordia {
   async sweep(u, all = false) {
     const d = u.client.s.discord, now = Date.now(), due = d.del.filter(x => all || x.at <= now);
     for (const x of due) {
-      try { await this.api('DELETE', x.path); } catch (e) { if (!(e.status >= 400 && e.status < 500) && now - x.at < DAY) continue; } // prøves igjen
+      try { await this.api('DELETE', x.path); } catch (e) { if ((e.status === 429 || !(e.status >= 400 && e.status < 500)) && now - x.at < DAY) continue; } // prøves igjen
       d.del = d.del.filter(y => y !== x);
     }
     if (due.length && !all) await u.client.save();

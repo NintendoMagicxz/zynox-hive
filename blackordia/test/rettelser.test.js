@@ -30,3 +30,9 @@ test('en mislykket lagring ødelegger ikke de neste, og prøves igjen', async t 
   bad = false; c.tick(); await c.saving;
   const again = new Client(async () => { throw Error('av'); }, kv); await again.unlock('kode'); again.run++; assert.equal(again.s.me.name, 'Ny');
 });
+test('fartsgrense hos Discord gjør ikke at en melding blir liggende', async t => {
+  const { d, start } = await setup(t), bot = await start(), u = await bot.create('11'), del = u.client.s.discord.del;
+  del.push({ at: 1 + Date.now() - 1000, path: '/channels/1/messages/2' }); d.fail = m => m === 'DELETE' ? 429 : null;
+  await bot.sweep(u); assert.equal(u.client.s.discord.del.length, 1);
+  d.fail = m => m === 'DELETE' ? 404 : null; await bot.sweep(u); assert.equal(u.client.s.discord.del.length, 0);
+});
