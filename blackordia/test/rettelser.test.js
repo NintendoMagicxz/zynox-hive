@@ -52,3 +52,8 @@ test('gammel albumvisning sletter ikke feil bilde', async t => {
   await bot.showAlbum({}, u); const first = menus[0][0].value; await pick(first); assert.deepEqual(u.album.pics, ['b', 'c'].map(pic));
   await pick(first); assert.deepEqual(u.album.pics, ['b', 'c'].map(pic));
 });
+test('ny ID mens den gamle slettes, blir ikke slettet med den', async t => {
+  const { d, start } = await setup(t), one = await start(), u = await one.create('11'); u.client.s.discord.del.push({ at: 0, path: '/channels/1/messages/2' }); await u.client.save();
+  d.slow = 1500; const gone = one.erase(u), fresh = await one.create('11'); await gone; const id = fresh.client.s.me.id; await fresh.client.save(); await one.stop();
+  const two = await start(); assert.equal(two.users.get('11')?.client.s.me.id, id);
+});

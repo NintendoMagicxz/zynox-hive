@@ -31,7 +31,7 @@ const AGAIN = new Set(['delpos', 'svar', 'skriv', 'n.kom', 'albslett', 'n.kvalg'
 export class Blackordia {
   // api: se gateway.js. relay(req) -> svar fra meldingstjeneren. stores: se store.js. owners: Discord-ID-er som ser rapporter
   constructor({ api, relay, stores, owners = [], fetch: get = fetch, log = console.error }) {
-    Object.assign(this, { api, relay, stores, owners: new Set(owners), fetch: get, log, app: null, users: new Map(), making: new Map(), damaged: new Set() });
+    Object.assign(this, { api, relay, stores, owners: new Set(owners), fetch: get, log, app: null, users: new Map(), making: new Map(), damaged: new Set(), erasing: new Map() });
     this.nearby = new Nearby(this);
   }
 
@@ -57,6 +57,7 @@ export class Blackordia {
   create(uid) {
     if (this.users.has(uid)) return this.users.get(uid);
     if (!this.making.has(uid)) this.making.set(uid, (async () => {
+      await this.erasing.get(uid)?.catch(() => {}); // ellers sletter nødbryteren den nye ID-en også
       if (this.users.size >= MAX_USERS) throw userError('Blackordia er full.');
       const kv = this.stores.open(uid), client = new Client(this.relay, kv);
       if (this.damaged.delete(uid)) await kv.aside(); // filene som ikke kunne leses, overskrives ikke
@@ -378,6 +379,10 @@ export class Blackordia {
   // Nødbryteren
   async erase(u) {
     if (!this.users.delete(u.uid)) return true;
+    const job = this.eraseData(u); this.erasing.set(u.uid, job);
+    try { return await job; } finally { this.erasing.delete(u.uid); }
+  }
+  async eraseData(u) {
     const d = u.client.s.discord;
     await u.work;
     d.del.push(...Object.values(d.notes).map(id => ({ at: 0, path: `/channels/${d.channel}/messages/${id}` })));
