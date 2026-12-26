@@ -84,6 +84,7 @@ function httpsPost(hostname, path, headers, body) {
     };
     const req = https.request(opts, res => {
       let result = '';
+      res.setEncoding('utf8'); // keeps æøå whole when a character is split between chunks
       res.on('data', c => result += c);
       res.on('end', () => resolve({ status: res.statusCode, body: result }));
     });
@@ -133,11 +134,11 @@ function logToFile(entry) {
 }
 
 // ── Claude API call ───────────────────────────────────────────────────────────
-async function callClaude(system, user, model) {
+async function callClaude(system, user, model, { maxTokens = 4000, effort = 'low' } = {}) {
   const data = JSON.stringify({
     model: model || 'claude-sonnet-5-6',
-    max_tokens: 4000,
-    output_config: { effort: 'low' }, // thinking is always on and counts toward max_tokens
+    max_tokens: maxTokens,
+    output_config: { effort }, // thinking is always on and counts toward max_tokens
     system,
     messages: [{ role: 'user', content: user }]
   });
@@ -153,6 +154,11 @@ async function callClaude(system, user, model) {
   return text;
 }
 
+// ── Image solver ──────────────────────────────────────────────────────────────
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const MAX_IMAGE_BASE64 = 5_000_000; // keep in step with hive_image.js
+const SOLVER = 'You are ZynoX Hive, solving what the user shows you in an image. If there is a question, answer it using the image. If there is none, work out what needs solving (a task, puzzle, error message, code, form or text) and solve it; if nothing needs solving, say what the image shows and what matters in it. Give the answer first, then the steps that lead to it. If something is unreadable, say so instead of guessing. Answer in the language of the question, or in Norwegian if there is none. Write plain text without Markdown or LaTeX, since it is shown as is.';
+
 // ── HTTP Server ───────────────────────────────────────────────────────────────
 const server = http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -163,6 +169,7 @@ const server = http.createServer((req, res) => {
 
   function readBody(cb) {
     let body = '';
+    req.setEncoding('utf8');
     req.on('data', c => body += c);
     req.on('end', () => { try { cb(JSON.parse(body)); } catch { res.writeHead(400); res.end(); } });
   }
@@ -289,6 +296,33 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // SOLVE IMAGE — Claude looks at a pasted image and solves what is in it
+  if (req.method === 'POST' && req.url === '/api/solve_image') {
+    if (!authCheck()) return;
+    if (!(Number(req.headers['content-length']) <= MAX_IMAGE_BASE64 + 100_000)) {
+      req.resume();
+      json(413, { error: { message: 'Image is too large' } });
+      return;
+    }
+    readBody(async data => {
+      const { image, media_type, question = '' } = data || {};
+      if (typeof image !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(image) || !IMAGE_TYPES.includes(media_type) || typeof question !== 'string') {
+        json(400, { error: { message: 'Send a JPEG, PNG, WebP or GIF image' } });
+        return;
+      }
+      try {
+        const result = await callClaude(SOLVER, [
+          { type: 'image', source: { type: 'base64', media_type, data: image } },
+          { type: 'text', text: question.trim() || 'Løs det som er i bildet.' }
+        ], undefined, { maxTokens: 16000, effort: 'medium' });
+        json(200, { result });
+      } catch (e) {
+        json(502, { error: { message: e.message } });
+      }
+    });
+    return;
+  }
+
   // HISTORY — return local log
   if (req.method === 'GET' && req.url === '/api/history') {
     if (!authCheck()) return;
@@ -302,12 +336,12 @@ const server = http.createServer((req, res) => {
   }
 
   // SERVE FILES — only these pages, so .env and the log can never be downloaded
-  const pages = { '/': 'index.html', '/index.html': 'index.html', '/setup.html': 'setup.html', '/nintendo_timeglass.html': 'nintendo_timeglass.html' };
+  const pages = { '/': 'index.html', '/index.html': 'index.html', '/setup.html': 'setup.html', '/nintendo_timeglass.html': 'nintendo_timeglass.html', '/hive_image.js': 'hive_image.js' };
   const file = Object.hasOwn(pages, req.url) ? pages[req.url] : null;
   if (!file) { res.writeHead(404); res.end('Not found'); return; }
   fs.readFile(path.join(__dirname, file), (err, content) => {
     if (err) { res.writeHead(404); res.end('Not found'); return; }
-    res.writeHead(200);
+    res.writeHead(200, file.endsWith('.js') ? { 'Content-Type': 'text/javascript; charset=utf-8' } : {});
     res.end(content);
   });
 });

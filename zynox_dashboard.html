@@ -618,6 +618,7 @@ header {
       <button class="launch-btn" id="launch-btn" onclick="launchHive()">
         ▶ &nbsp; DEPLOY HIVE
       </button>
+      <button class="action-btn" onclick="HiveImage.open()">🖼 LØS ET BILDE (Ctrl+V)</button>
     </div>
 
     <div class="pipeline" id="pipeline">
@@ -979,6 +980,16 @@ function exportFinal() {
   a.download = `zynox_${Date.now()}.txt`;
   a.click();
 }
+</script>
+<script src="hive_image.js"></script>
+<script>
+HiveImage.init({
+  onLogin() {
+    SESSION_TOKEN = '';
+    sessionStorage.removeItem('zynox_token');
+    document.getElementById('login-overlay').classList.remove('hidden');
+  }
+});
 </script>
 </body>
 </html>

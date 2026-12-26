@@ -310,6 +310,7 @@ footer span{color:var(--gold)}
           <button class="j-mode"        data-mode="free"   onclick="jMode(this)">FREE</button>
         </div>
         <button class="j-launch" id="j-launch" onclick="jLaunch()">▶ &nbsp;DEPLOY HIVE</button>
+        <button class="jr-btn" style="color:#8888b0" onclick="HiveImage.open()">🖼 LØS ET BILDE (Ctrl+V)</button>
       </div>
       <div class="j-pipe" id="j-pipe">
         <div class="jp-lbl">AGENT PIPELINE</div>
@@ -615,6 +616,10 @@ function jExport(){
   const blob=new Blob([`ZynoX Hive\n${'='.repeat(40)}\n${o}\n\n${t}`],{type:'text/plain'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`zynox_${Date.now()}.txt`;a.click();
 }
+</script>
+<script src="hive_image.js"></script>
+<script>
+HiveImage.init({api:'http://localhost:3131',active:()=>jOpen,onLogin:clearKey});
 </script>
 </body>
 </html>
