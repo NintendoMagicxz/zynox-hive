@@ -32,7 +32,7 @@ async function main() {
   if (existsSync(envFile)) process.loadEnvFile(envFile);
 
   // Bare ett program om gangen, ellers svarer begge på alt.
-  await new Promise(ok => createServer().on('error', () => quit('Blackordia kjører allerede.')).listen(Number(process.env.BLACKORDIA_PORT) || 8788, '127.0.0.1', ok));
+  await new Promise(ok => createServer().on('error', () => quit('Blackordia kjører allerede.')).listen(Number(process.env.BLACKORDIA_PORT) || 8789, '127.0.0.1', ok));
 
   let token = process.env.DISCORD_TOKEN?.trim(), isNew = false;
   if (!token) {
