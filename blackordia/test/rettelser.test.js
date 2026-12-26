@@ -36,3 +36,11 @@ test('fartsgrense hos Discord gjør ikke at en melding blir liggende', async t =
   await bot.sweep(u); assert.equal(u.client.s.discord.del.length, 1);
   d.fail = m => m === 'DELETE' ? 404 : null; await bot.sweep(u); assert.equal(u.client.s.discord.del.length, 0);
 });
+test('navn på blokkerte og ukjente gir ikke en mottaker', async t => {
+  const { d, start } = await setup(t), bot = await start(), a = await bot.create('11'), pub = { sig: '', dh: '' };
+  const cmd = o => bot.handle({ id: '1', token: 'x', type: 2, user: { id: '11' }, data: { name: 'blackordia', options: [{ name: 'send', options: Object.entries(o).map(([name, value]) => ({ name, value })) }] } });
+  for (const status of ['request', 'blocked']) {
+    a.client.s.contacts = { '000000000001': { id: '000000000001', pub, nick: '', claimed: 'Anna', status, ttl: 30 } }; d.calls.length = 0;
+    await cmd({ til: 'Anna', tekst: 'hemmelig' }); assert.equal(a.client.s.msgs.length, 0, status); assert.match(sent(d), /Fant ikke kontakten/);
+  }
+});

@@ -212,7 +212,7 @@ export class Blackordia {
   async contact(u, value) {
     const s = u.client.s, id = value.replace(/[\s-]/g, '');
     if (!/^\d{12}$/.test(id)) {
-      const hits = Object.values(s.contacts).filter(c => nameOf(c).toLowerCase() === value.trim().toLowerCase());
+      const hits = Object.values(s.contacts).filter(c => c.status === 'ok' && nameOf(c).toLowerCase() === value.trim().toLowerCase());
       if (hits.length !== 1) throw userError(hits.length ? 'Flere kontakter heter det. Velg fra listen.' : 'Fant ikke kontakten. Skriv en ID på 12 sifre eller velg fra listen.');
       return hits[0];
     }
