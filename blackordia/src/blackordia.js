@@ -64,7 +64,7 @@ export class Blackordia {
     })().finally(() => this.making.delete(uid)));
     return this.making.get(uid);
   }
-  async stop() { clearInterval(this.timer); for (const u of this.users.values()) u.client.run++; await Promise.all([...this.users.values()].map(u => u.client.saving)); await this.nearby.saving.catch(() => {}); }
+  async stop() { clearInterval(this.timer); for (const u of this.users.values()) u.client.run++; await Promise.allSettled([...this.users.values()].map(u => u.client.unsaved ? u.client.save() : u.client.saving)); await this.nearby.saving.catch(() => {}); }
   startClock() { this.timer = setInterval(() => this.tick(), 2000); }
   tick() {
     const now = Date.now();
@@ -72,6 +72,7 @@ export class Blackordia {
       if (!u.client.s) continue;
       const d = u.client.s.discord;
       if (d.autoDays && now - d.last > d.autoDays * DAY) { this.erase(u).catch(e => this.log('Automatisk sletting feilet: ' + e.message)); continue; }
+      if (u.client.unsaved) this.log('Kunne ikke lagre for en bruker. Prøver igjen. Er disken full?');
       u.client.tick(); this.queue(u, () => this.sweep(u));
       if (u.album?.until < now) u.album = null;
       if (u.quietUntil && u.quietUntil < now) { u.quietUntil = 0; this.notify(u); }

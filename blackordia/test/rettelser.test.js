@@ -23,3 +23,10 @@ test('skadet brukerfil stopper ikke de andre, og overskrives ikke', async t => {
   await two.create('11'); assert.ok(two.users.has('11')); assert.deepEqual((await readdir(path.join(dir, 'brukere'))).sort(), ['11', '11.skadet', '22']);
   await two.erase(two.users.get('11')); assert.deepEqual(await readdir(path.join(dir, 'brukere')), ['22']);
 });
+test('en mislykket lagring ødelegger ikke de neste, og prøves igjen', async t => {
+  const kv = memoryStore(), set = kv.set, c = new Client(async () => { throw Error('av'); }, kv); await c.create('', 'kode'); t.after(() => { c.run++; });
+  let bad = true; kv.set = async (k, v) => { if (bad) throw Object.assign(Error('EPERM'), { code: 'EPERM' }); return set(k, v); };
+  c.s.me.name = 'Ny'; await assert.rejects(c.save(), /EPERM/); c.save(); await wait(20); // ingen venter på den siste, og programmet skal ikke stoppe
+  bad = false; c.tick(); await c.saving;
+  const again = new Client(async () => { throw Error('av'); }, kv); await again.unlock('kode'); again.run++; assert.equal(again.s.me.name, 'Ny');
+});
