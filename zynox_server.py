@@ -5,7 +5,7 @@ Deployed on Railway. Reads all config from environment variables.
 Never hardcode secrets in this file.
 """
 
-import os, sys, json, datetime, secrets, requests
+import os, sys, json, base64, binascii, datetime, secrets, requests
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 
@@ -78,15 +78,19 @@ def claude_text(data):
         raise RuntimeError(f"Claude returned no text (stop reason: {data.get('stop_reason')})")
     return text
 
-def call_claude(system, user):
+def call_claude(system, user, max_tokens=4000, effort="low", timeout=60):
     headers = {"x-api-key": CLAUDE_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"}
     r = requests.post("https://api.anthropic.com/v1/messages", headers=headers, json={
-        "model": CLAUDE_MODEL, "max_tokens": 4000,
-        "output_config": {"effort": "low"},  # thinking is always on and counts toward max_tokens
+        "model": CLAUDE_MODEL, "max_tokens": max_tokens,
+        "output_config": {"effort": effort},  # thinking is always on and counts toward max_tokens
         "system": system, "messages": [{"role": "user", "content": user}]
-    }, timeout=60)
+    }, timeout=timeout)
     r.raise_for_status()
     return claude_text(r.json())
+
+IMAGE_TYPES = ("image/jpeg", "image/png", "image/webp", "image/gif")
+MAX_IMAGE_BASE64 = 5_000_000  # keep in step with hive_image.js
+SOLVER = "You are ZynoX Hive, solving what the user shows you in an image. If there is a question, answer it using the image. If there is none, work out what needs solving (a task, puzzle, error message, code, form or text) and solve it; if nothing needs solving, say what the image shows and what matters in it. Give the answer first, then the steps that lead to it. If something is unreadable, say so instead of guessing. Answer in the language of the question, or in Norwegian if there is none. Write plain text without Markdown or LaTeX, since it is shown as is."
 
 def run_agent(agent, prompt):
     try:
@@ -184,6 +188,41 @@ def single_agent():
     if not agent:
         return jsonify({"error": "Unknown agent"}), 400
     return jsonify({"result": run_agent(agent, prompt)})
+
+@app.route("/hive_image.js")
+def hive_image_js():
+    return send_from_directory(".", "hive_image.js")
+
+@app.route("/api/solve_image", methods=["POST"])
+def solve_image():
+    if request.headers.get("x-session-token", "") not in sessions:
+        return jsonify({"error": "Not authenticated"}), 401
+    if (request.content_length or 0) > MAX_IMAGE_BASE64 + 100_000:
+        return jsonify({"error": "Image is too large"}), 413
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        data = {}
+    image, media_type, question = data.get("image"), data.get("media_type"), data.get("question") or ""
+    try:
+        valid = isinstance(image, str) and bool(base64.b64decode(image, validate=True))
+    except (binascii.Error, ValueError):
+        valid = False
+    if not valid or media_type not in IMAGE_TYPES or not isinstance(question, str):
+        return jsonify({"error": "Send a JPEG, PNG, WebP or GIF image"}), 400
+    content = [
+        {"type": "image", "source": {"type": "base64", "media_type": media_type, "data": image}},
+        {"type": "text", "text": question.strip() or "Løs det som er i bildet."},
+    ]
+    try:
+        return jsonify({"result": call_claude(SOLVER, content, max_tokens=16000, effort="medium", timeout=300)})
+    except requests.HTTPError as e:
+        try:
+            message = e.response.json()["error"]["message"]
+        except (ValueError, KeyError, TypeError):
+            message = str(e)
+        return jsonify({"error": message}), 502
+    except Exception as e:
+        return jsonify({"error": str(e)}), 502
 
 if __name__ == "__main__":
     print(f"\n  ZynoX Hive Cloud Server")
