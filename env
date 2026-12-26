@@ -6,6 +6,8 @@
 # ── SECURITY ─────────────────────────────────────────────────
 # Choose your own password. The server refuses logins until this is set.
 ZYNOX_PASSWORD=
+# Only if another website of yours needs to call Hive (comma separated):
+# ALLOWED_ORIGINS=https://my-page.example
 
 # ── AI ENGINES ───────────────────────────────────────────────
 ANTHROPIC_API_KEY=sk-ant-api03-your-key-here

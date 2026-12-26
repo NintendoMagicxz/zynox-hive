@@ -680,7 +680,9 @@ async function doLogin() {
       checkStatus();
       loadHistory();
     } else {
-      document.getElementById('login-error').style.display = 'block';
+      const err = document.getElementById('login-error');
+      err.textContent = r.status === 401 ? 'ACCESS DENIED — WRONG PASSWORD' : d.error;
+      err.style.display = 'block';
     }
   } catch(e) {
     document.getElementById('login-error').style.display = 'block';
