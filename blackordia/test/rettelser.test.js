@@ -1,0 +1,25 @@
+// Feil funnet i gjennomgangen desember 2026. Hver test feilet før rettelsen.
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import * as path from 'node:path';
+import { Relay } from '../lib/relay.js'; import { Client, memoryStore } from '../lib/client.js';
+import { Blackordia } from '../src/blackordia.js'; import { openStores } from '../src/store.js'; import { Gateway } from '../src/gateway.js';
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const until = async f => { for (let i = 0; i < 200; i++) { const x = await f(); if (x) return x; await wait(25); } assert.fail('tidsavbrudd: ' + f); };
+async function setup(t) {
+  const dir = await mkdtemp(path.join(tmpdir(), 'blackordia-')), relay = new Relay({ wait: 200 }), send = r => relay.handle(JSON.parse(JSON.stringify(r)));
+  const d = { calls: [], log: [], fail: null, slow: 0 }, bots = [];
+  const api = async (method, p, body) => { d.calls.push({ method, path: p, body }); if (d.slow && method === 'DELETE') await wait(d.slow); const err = d.fail?.(method, p); if (err) throw Object.assign(Error('avvist'), { status: err }); return { id: '5' }; };
+  const start = async () => { const b = new Blackordia({ api, relay: send, stores: await openStores(dir), log: x => d.log.push(x) }); b.app = '1'; bots.push(b); await b.load(); return b; };
+  t.after(async () => { for (const b of bots) await b.stop().catch(() => {}); await rm(dir, { recursive: true, force: true }); });
+  return { dir, d, start, send };
+}
+const sent = d => d.calls.map(c => c.body?.content || c.body?.data?.content || '').join('\n');
+
+test('skadet brukerfil stopper ikke de andre, og overskrives ikke', async t => {
+  const { dir, d, start } = await setup(t), one = await start(); await one.create('11'); await one.create('22'); const id = one.users.get('22').client.s.me.id; await one.stop();
+  await writeFile(path.join(dir, 'brukere', '11', 'data.json'), '');
+  const two = await start(); assert.equal(two.users.get('22')?.client.s.me.id, id); assert.ok(!two.users.has('11')); assert.match(d.log.join(), /kunne ikke lastes/);
+  await two.create('11'); assert.ok(two.users.has('11')); assert.deepEqual((await readdir(path.join(dir, 'brukere'))).sort(), ['11', '11.skadet', '22']);
+  await two.erase(two.users.get('11')); assert.deepEqual(await readdir(path.join(dir, 'brukere')), ['22']);
+});

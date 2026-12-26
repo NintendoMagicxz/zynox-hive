@@ -30,16 +30,18 @@ const AGAIN = new Set(['delpos', 'svar', 'skriv', 'n.kom', 'albslett', 'n.kvalg'
 export class Blackordia {
   // api: se gateway.js. relay(req) -> svar fra meldingstjeneren. stores: se store.js. owners: Discord-ID-er som ser rapporter
   constructor({ api, relay, stores, owners = [], fetch: get = fetch, log = console.error }) {
-    Object.assign(this, { api, relay, stores, owners: new Set(owners), fetch: get, log, app: null, users: new Map(), making: new Map() });
+    Object.assign(this, { api, relay, stores, owners: new Set(owners), fetch: get, log, app: null, users: new Map(), making: new Map(), damaged: new Set() });
     this.nearby = new Nearby(this);
   }
 
   async load() {
     for (const uid of await this.stores.list()) {
       const kv = this.stores.open(uid);
-      if (!await kv.get('data')) { await kv.clear(); continue; } // opprettelsen ble avbrutt
-      const client = new Client(this.relay, kv);
-      try { await client.unlock(this.stores.code(uid)); this.adopt(uid, client); } catch (e) { this.log('En bruker kunne ikke lastes: ' + e.message); }
+      try {
+        if (!await kv.get('data')) { await kv.clear(); continue; } // opprettelsen ble avbrutt
+        const client = new Client(this.relay, kv);
+        await client.unlock(this.stores.code(uid)); this.adopt(uid, client);
+      } catch (e) { this.damaged.add(uid); this.log('En bruker kunne ikke lastes: ' + e.message); }
     }
     await this.nearby.load();
   }
@@ -55,7 +57,8 @@ export class Blackordia {
     if (this.users.has(uid)) return this.users.get(uid);
     if (!this.making.has(uid)) this.making.set(uid, (async () => {
       if (this.users.size >= MAX_USERS) throw userError('Blackordia er full.');
-      const client = new Client(this.relay, this.stores.open(uid));
+      const kv = this.stores.open(uid), client = new Client(this.relay, kv);
+      if (this.damaged.delete(uid)) await kv.aside(); // filene som ikke kunne leses, overskrives ikke
       await client.create('', this.stores.code(uid));
       const u = this.adopt(uid, client); await client.save(); return u;
     })().finally(() => this.making.delete(uid)));

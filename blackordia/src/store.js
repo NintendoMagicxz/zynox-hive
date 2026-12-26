@@ -38,12 +38,13 @@ export async function openStores(dir) {
     code: uid => createHmac('sha256', key).update(uid).digest('base64'),
     open: uid => {
       if (!/^\d+$/.test(uid)) throw Error('Ugyldig bruker-ID');
-      const home = join(users, uid), file = k => join(home, k + '.json');
+      const home = join(users, uid), old = home + '.skadet', file = k => join(home, k + '.json');
       return {
         get: async k => { try { return JSON.parse(await readFile(file(k), 'utf8')); } catch (e) { if (e.code === 'ENOENT') return undefined; throw e; } },
         // Skriver til en ny fil og bytter, så et strømbrudd ikke ødelegger den gamle.
-        set: async (k, v) => { await mkdir(home, { recursive: true, mode: 0o700 }); await writeFile(file(k) + '.ny', JSON.stringify(v), { mode: 0o600 }); await rename(file(k) + '.ny', file(k)); },
-        clear: () => rm(home, { recursive: true, force: true }),
+        set: async (k, v) => { await mkdir(home, { recursive: true, mode: 0o700 }); await writeFile(file(k) + '.ny', JSON.stringify(v), { mode: 0o600, flush: true }); await rename(file(k) + '.ny', file(k)); },
+        aside: async () => { await rm(old, { recursive: true, force: true }); await rename(home, old); },
+        clear: async () => { for (const d of [home, old]) await rm(d, { recursive: true, force: true }); },
       };
     },
   };
