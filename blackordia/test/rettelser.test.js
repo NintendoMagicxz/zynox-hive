@@ -44,3 +44,11 @@ test('navn på blokkerte og ukjente gir ikke en mottaker', async t => {
     await cmd({ til: 'Anna', tekst: 'hemmelig' }); assert.equal(a.client.s.msgs.length, 0, status); assert.match(sent(d), /Fant ikke kontakten/);
   }
 });
+test('gammel albumvisning sletter ikke feil bilde', async t => {
+  const { start } = await setup(t), bot = await start(), u = await bot.create('11'), pic = x => 'data:image/jpeg;base64,' + btoa(x), menus = [];
+  const album = await u.client.albumOpen('albumkode'); u.album = Object.assign(album, { pics: ['a', 'b', 'c'].map(pic), until: Date.now() + 6e4 }); await u.client.albumSave(album);
+  bot.edit = async (_, body) => { const m = body.components[0]?.components[0]; if (m) menus.push(m.options); };
+  const pick = value => bot.handle({ id: '1', token: 'x', type: 3, user: { id: '11' }, message: {}, data: { custom_id: 'albslett', values: [value] } });
+  await bot.showAlbum({}, u); const first = menus[0][0].value; await pick(first); assert.deepEqual(u.album.pics, ['b', 'c'].map(pic));
+  await pick(first); assert.deepEqual(u.album.pics, ['b', 'c'].map(pic));
+});

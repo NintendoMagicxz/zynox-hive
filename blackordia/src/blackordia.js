@@ -1,5 +1,5 @@
 // Selve programmet: hver Discord-bruker får sin egen meldingsklient. Meldinger leses bare når brukeren trykker Vis.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Client } from '../lib/client.js';
 import { showId, newVault, openVault } from '../lib/crypto.js';
 import { Nearby, findPlaces } from './nearby.js';
@@ -9,6 +9,7 @@ import { locTitle, mapFile, mapLink, readPoint } from './location.js';
 import { PRIVATE, THEMES, batches, btn, colorOf, input, linkBtn, nameOf, none, photoFile, plain, row, say, ttlName, userError } from './ui.js';
 
 const TOKEN_LIFE = 14 * 60e3, OPEN_FOR = 3 * 60e3, ALBUM_FOR = 5 * 60e3, DAY = 864e5, MAX_USERS = 500, MAX_ALBUM = 10, TRIES = 5;
+const picKey = p => createHash('sha256').update(p).digest('base64url').slice(0, 22);
 const STATUS = { wait: 'venter', sent: 'sendt', read: 'lest', failed: 'ikke sendt' };
 const INTRO = 'Du får en Blackordia-ID, så andre kan nå deg uten å vite hvem du er på Discord.\n\n**Dette er ikke helt privat.** Det du skriver og leser går gjennom Discord, og både Discord og den som driver Blackordia kan lese det. Ikke bruk det til hemmeligheter.';
 const HELP = `**Meldinger**
@@ -185,7 +186,8 @@ export class Blackordia {
     if (act === 'albslett') {
       await this.reply(i, 6);
       if (!u.album) throw userError('Albumet er låst igjen. Åpne det på nytt.');
-      u.album.pics.splice(Number(i.data.values[0]), 1); await client.albumSave(u.album);
+      const at = u.album.pics.findIndex(p => picKey(p) === i.data.values[0].split(':')[1]); // en gammel visning kan ha andre numre
+      if (at >= 0) { u.album.pics.splice(at, 1); await client.albumSave(u.album); }
       return this.showAlbum(i, u);
     }
     const c = s.contacts[peer];
@@ -369,7 +371,7 @@ export class Blackordia {
   showAlbum(i, u) {
     const { pics } = u.album;
     if (!pics.length) return this.edit(i, say('Albumet er tomt. Legg til bilder med `/blackordia album` og et vedlegg.'));
-    const menu = { type: 3, custom_id: 'albslett', placeholder: 'Slett et bilde', options: pics.map((_, n) => ({ label: `Bilde ${n + 1}`, value: String(n) })) };
+    const menu = { type: 3, custom_id: 'albslett', placeholder: 'Slett et bilde', options: pics.map((p, n) => ({ label: `Bilde ${n + 1}`, value: `${n}:${picKey(p)}` })) };
     return this.edit(i, say(`${pics.length} av ${MAX_ALBUM} bilder. Vises i 5 minutter.`, row(menu)), pics.map((p, n) => photoFile(p, `bilde-${n + 1}.jpg`)));
   }
 
