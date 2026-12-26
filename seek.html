@@ -21,7 +21,6 @@ button{background:var(--sand);font-weight:700;cursor:pointer}button:disabled{opa
 .msg{margin:0 0 14px;padding:10px 14px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--panel)}
 .user{background:var(--sand);color:#14102b;margin-left:15%}.err{background:none;border:2px solid var(--r)}
 .meta{display:block;color:var(--dim);font-size:13px;margin-top:6px}
-#warn{background:var(--r);color:#14102b;padding:8px 16px;font-weight:600}
 form#ask{padding:12px 16px;width:100%;max-width:860px;margin:auto;display:grid;gap:8px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row textarea{flex:1 1 220px;resize:vertical}
 label{display:flex;gap:6px;align-items:center}label input[type=checkbox]{min-height:0;width:20px;height:20px}
@@ -33,7 +32,6 @@ label{display:flex;gap:6px;align-items:center}label input[type=checkbox]{min-hei
  <div class="glass"><canvas id="cT" width="30" height="40"></canvas><div><b id="tL"></b><label>Minutter <input id="mins" type="number" min="1" max="600"></label></div></div>
  <div class="glass"><canvas id="cK" width="30" height="40"></canvas><div><b id="kL"></b><label>Budsjett <input id="budget" type="number" min="1000" step="1000"></label></div></div>
 </header>
-<div id="warn" hidden>Serveren bruker standardpassordet, som ligger åpent på GitHub. Bytt ZYNOX_PASSWORD i .env.</div>
 <form id="login"><label for="pw">Passord</label><input id="pw" type="password" autocomplete="current-password" required><button>Logg inn</button><div id="loginErr" role="alert"></div></form>
 <section id="chat" hidden>
  <div id="log" aria-live="polite"></div>
@@ -76,12 +74,12 @@ $('login').onsubmit=async e=>{
  e.preventDefault();$('loginErr').textContent='';
  try{
   const r=await fetch('/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:$('pw').value})});
-  if(!r.ok){$('loginErr').textContent='Feil passord.';return}
+  if(!r.ok){$('loginErr').textContent=r.status===401?'Feil passord.':(await r.json()).error;return}
   token=(await r.json()).token;$('pw').value='';
   const m=await(await fetch('/api/seek/models',{headers:{'x-session-token':token}})).json();
   $('model').replaceChildren(...m.models.map(o=>new Option(`${o.name} (${o.note})`,o.id)));
   if(m.models.some(o=>o.id===get('model')))$('model').value=get('model');
-  $('warn').hidden=!m.default_password;$('login').hidden=true;$('chat').hidden=false;
+  $('login').hidden=true;$('chat').hidden=false;
   $('send').disabled=!m.models.length;
   if(!m.models.length)add('err','Ingen API-nøkkel på serveren. Legg ANTHROPIC_API_KEY i .env og start på nytt.');
   start=Date.now();$('q').focus();

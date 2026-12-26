@@ -24,7 +24,10 @@ if (fs.existsSync(envPath)) {
 }
 
 // ── Config from .env ──────────────────────────────────────────────────────────
-const PASSWORD    = env.ZYNOX_PASSWORD    || '';
+const sha256 = s => crypto.createHash('sha256').update(s).digest();
+// The old default password is public in the git history, so it counts as no password at all.
+const OLD_DEFAULT_SHA256 = '6fb9e4392ae52556261f93165e117a854f06ab6e49e29b961092676b0eb157f7';
+const PASSWORD    = env.ZYNOX_PASSWORD && sha256(env.ZYNOX_PASSWORD).toString('hex') !== OLD_DEFAULT_SHA256 ? env.ZYNOX_PASSWORD : '';
 const API_KEY     = env.ANTHROPIC_API_KEY || '';
 const ZAPIER_URL  = env.ZAPIER_WEBHOOK_URL || '';
 const TG_TOKEN    = env.TELEGRAM_BOT_TOKEN || '';
@@ -33,6 +36,9 @@ const SHEET_ID    = env.GOOGLE_SHEET_ID    || '';
 const GOOGLE_KEY  = env.GOOGLE_CLIENT_SECRET || '';
 const PORT        = 3131;
 const HOST        = env.HOST || '127.0.0.1';
+const LOOPBACK    = ['127.0.0.1', 'localhost', '::1'];
+// Other sites that may call Hive from a browser, e.g. ALLOWED_ORIGINS=https://my-page.example
+const ALLOWED_ORIGINS = (env.ALLOWED_ORIGINS || '').split(',').map(o => o.trim().replace(/\/$/, '')).filter(Boolean);
 const sessions    = new Set();
 
 // ── Load agents from .env ─────────────────────────────────────────────────────
@@ -64,8 +70,7 @@ if (!API_KEY) {
   process.exit(1);
 }
 
-// This password was the public default in the repo, so it only counts on this machine.
-if (!['127.0.0.1', 'localhost', '::1'].includes(HOST) && ['', 'ZynoX123'].includes(PASSWORD)) {
+if (!LOOPBACK.includes(HOST) && !PASSWORD) {
   console.log('  ERROR: set your own ZYNOX_PASSWORD in .env before opening the server to a network\n');
   process.exit(1);
 }
@@ -73,6 +78,31 @@ if (!['127.0.0.1', 'localhost', '::1'].includes(HOST) && ['', 'ZynoX123'].includ
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function makeToken() {
   return crypto.randomBytes(32).toString('base64url');
+}
+
+// Only Hive's own pages and ALLOWED_ORIGINS may call the server from a browser.
+function isForeign(req) {
+  const url = s => { try { return new URL(s); } catch { return null; } };
+  const host = req.headers.host || '';
+  // A foreign domain can be pointed at 127.0.0.1, so a local server also checks the name it was called by.
+  const name = (url('http://' + host)?.hostname || '').replace(/^\[|\]$/g, '');
+  if (LOOPBACK.includes(HOST) && !LOOPBACK.includes(name) && !ALLOWED_ORIGINS.some(o => url(o)?.host === host)) return true;
+  const origin = req.headers.origin;
+  return !!origin && url(origin)?.host !== host && !ALLOWED_ORIGINS.includes(origin);
+}
+
+// Password guessing: after MAX_FAILS wrong tries an address must wait LOCK_SECONDS.
+const MAX_FAILS = 5, LOCK_SECONDS = 60;
+const fails = new Map(); // address -> { count, last }
+
+// Counts this try and returns the seconds left to wait, or 0 when it may go ahead.
+function loginWait(addr) {
+  const now = Date.now();
+  for (const [a, f] of fails) if (now - f.last >= LOCK_SECONDS * 1000) fails.delete(a);
+  const f = fails.get(addr) || { count: 0, last: now };
+  if (f.count >= MAX_FAILS) return Math.ceil(LOCK_SECONDS - (now - f.last) / 1000);
+  fails.set(addr, { count: f.count + 1, last: now });
+  return 0;
 }
 
 function httpsPost(hostname, path, headers, body) {
@@ -155,9 +185,13 @@ async function callClaude(system, user, model) {
 
 // ── HTTP Server ───────────────────────────────────────────────────────────────
 const server = http.createServer((req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, GET, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-session-token');
+  if (isForeign(req)) { res.writeHead(403); res.end('Origin not allowed'); return; }
+  if (ALLOWED_ORIGINS.includes(req.headers.origin)) {
+    res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, GET, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-session-token');
+  }
 
   if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
 
@@ -185,8 +219,15 @@ const server = http.createServer((req, res) => {
   if (req.method === 'POST' && req.url === '/api/login') {
     readBody(({ password }) => {
       if (!PASSWORD) {
-        json(503, { ok: false, error: 'Set ZYNOX_PASSWORD in .env and restart the server' });
-      } else if (password === PASSWORD) {
+        json(503, { ok: false, error: 'Sett et eget ZYNOX_PASSWORD i .env og start serveren på nytt.' });
+        return;
+      }
+      const wait = loginWait(req.socket.remoteAddress);
+      if (wait) {
+        res.setHeader('Retry-After', wait);
+        json(429, { ok: false, error: `For mange forsøk. Vent ${wait} sekunder.` });
+      } else if (typeof password === 'string' && crypto.timingSafeEqual(sha256(password), sha256(PASSWORD))) {
+        fails.delete(req.socket.remoteAddress);
         const token = makeToken();
         sessions.add(token);
         json(200, { ok: true, token });

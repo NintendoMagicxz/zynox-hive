@@ -123,7 +123,7 @@ def explain(e):
     return "Noe gikk galt på serveren."
 
 
-def create_seek(sessions, default_password):
+def create_seek(sessions):
     bp = Blueprint("seek", __name__)
 
     def denied():
@@ -136,7 +136,7 @@ def create_seek(sessions, default_password):
 
     @bp.route("/api/seek/models")
     def models():
-        return denied() or jsonify({"models": available_models(), "default_password": default_password})
+        return denied() or jsonify({"models": available_models()})
 
     @bp.route("/api/seek/chat", methods=["POST"])
     def chat():

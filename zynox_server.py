@@ -5,7 +5,8 @@ Deployed on Railway. Reads all config from environment variables.
 Never hardcode secrets in this file.
 """
 
-import os, sys, json, datetime, secrets, requests
+import os, sys, json, time, hashlib, datetime, secrets, requests
+from urllib.parse import urlsplit
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 
@@ -18,7 +19,6 @@ except ImportError:
 
 # No static folder: serving "." let anyone download .env via /./.env
 app = Flask(__name__, static_folder=None)
-CORS(app)
 
 CLAUDE_MODEL   = "claude-sonnet-5-6"
 CLAUDE_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
@@ -30,16 +30,51 @@ PORT           = int(os.getenv("PORT", 7474))
 # On a Windows PC only this machine can reach Hive; in the cloud it must listen on all networks.
 HOST           = os.getenv("HOST") or ("127.0.0.1" if os.name == "nt" else "0.0.0.0")
 LOG_FILE       = "zynox_log.json"
+LOOPBACK       = ("127.0.0.1", "localhost", "::1")
+# Other sites that may call Hive from a browser, e.g. ALLOWED_ORIGINS=https://my-page.example
+ALLOWED_ORIGINS = [o.strip().rstrip("/") for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()]
 
-# This password was the public default in the repo, so it only counts on this machine.
-PUBLIC_PASSWORD = "ZynoX123"
-if HOST not in ("127.0.0.1", "localhost", "::1") and ZYNOX_PASSWORD in ("", PUBLIC_PASSWORD):
+# The old default password is public in the git history, so it counts as no password at all.
+OLD_DEFAULT_SHA256 = "6fb9e4392ae52556261f93165e117a854f06ab6e49e29b961092676b0eb157f7"
+if hashlib.sha256(ZYNOX_PASSWORD.encode()).hexdigest() == OLD_DEFAULT_SHA256:
+    ZYNOX_PASSWORD = ""
+if HOST not in LOOPBACK and not ZYNOX_PASSWORD:
     sys.exit("ZYNOX_PASSWORD is missing or is the old public default. Set your own password before opening the server to a network.")
+
+if ALLOWED_ORIGINS:
+    CORS(app, origins=ALLOWED_ORIGINS)
+
+@app.before_request
+def block_foreign_sites():
+    """Only Hive's own pages and ALLOWED_ORIGINS may call the server from a browser."""
+    # A foreign domain can be pointed at 127.0.0.1, so a local server also checks the name it was called by.
+    if HOST in LOOPBACK and urlsplit(f"//{request.host}").hostname not in LOOPBACK \
+            and request.host not in [urlsplit(o).netloc for o in ALLOWED_ORIGINS]:
+        return jsonify({"error": "Unknown host"}), 403
+    origin = request.headers.get("Origin")
+    if origin and urlsplit(origin).netloc != request.host and origin not in ALLOWED_ORIGINS:
+        return jsonify({"error": "Origin not allowed"}), 403
+
+# Password guessing: after MAX_FAILS wrong tries an address must wait LOCK_SECONDS.
+MAX_FAILS    = 5
+LOCK_SECONDS = 60
+fails = {}  # address -> (wrong tries, time of the last one)
+
+def login_wait(addr):
+    """Counts this try and returns the seconds left to wait, or 0 when it may go ahead."""
+    now = time.monotonic()
+    for a in [a for a, (_, last) in list(fails.items()) if now - last >= LOCK_SECONDS]:
+        fails.pop(a, None)
+    count, last = fails.get(addr, (0, now))
+    if count >= MAX_FAILS:
+        return int(LOCK_SECONDS - (now - last)) + 1
+    fails[addr] = (count + 1, now)
+    return 0
 
 sessions = set()
 
 from seek import create_seek
-app.register_blueprint(create_seek(sessions, ZYNOX_PASSWORD == PUBLIC_PASSWORD))
+app.register_blueprint(create_seek(sessions))
 
 AGENTS = [
     {
@@ -126,10 +161,14 @@ def status():
 @app.route("/api/login", methods=["POST"])
 def login():
     if not ZYNOX_PASSWORD:
-        return jsonify({"ok": False, "error": "Set ZYNOX_PASSWORD in .env and restart the server"}), 503
+        return jsonify({"ok": False, "error": "Sett et eget ZYNOX_PASSWORD i .env og start serveren på nytt."}), 503
+    wait = login_wait(request.remote_addr)
+    if wait:
+        return jsonify({"ok": False, "error": f"For mange forsøk. Vent {wait} sekunder."}), 429, {"Retry-After": str(wait)}
     data = request.get_json(silent=True)
     password = data.get("password") if isinstance(data, dict) else None
     if isinstance(password, str) and secrets.compare_digest(password.encode(), ZYNOX_PASSWORD.encode()):
+        fails.pop(request.remote_addr, None)
         token = make_token()
         sessions.add(token)
         return jsonify({"ok": True, "token": token})
@@ -188,6 +227,6 @@ def single_agent():
 if __name__ == "__main__":
     print(f"\n  ZynoX Hive Cloud Server")
     print(f"  API Key : {'OK' if CLAUDE_API_KEY else 'MISSING'}")
-    print(f"  Password: SET")
+    print(f"  Password: {'SET' if ZYNOX_PASSWORD else 'MISSING'}")
     print(f"  Port    : {PORT}\n")
     app.run(host=HOST, port=PORT, debug=False)

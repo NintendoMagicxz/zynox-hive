@@ -405,7 +405,7 @@ async function saveKey(){
   const errEl=document.getElementById('aw-error');
   errEl.textContent='Checking...';errEl.style.color='#5b4fcf';
   try{
-    const r=await fetch('http://localhost:3131/api/login',{
+    const r=await fetch('/api/login',{
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({password:pw})
     });
@@ -416,7 +416,7 @@ async function saveKey(){
       document.getElementById('aw-key').value='';
       updateApiStatus();
     } else {
-      errEl.textContent='Wrong password. Try again.';errEl.style.color='#ff5370';
+      errEl.textContent=r.status===401?'Wrong password. Try again.':d.error;errEl.style.color='#ff5370';
     }
   }catch(e){
     errEl.textContent='Cannot reach server. Is node server.js running?';errEl.style.color='#ffab40';
@@ -488,7 +488,7 @@ function jMode(btn){
 async function callClaude(system,user){
   if(!getToken())throw new Error('Not authenticated');
   
-  const r=await fetch('http://localhost:3131/api/chat',{
+  const r=await fetch('/api/chat',{
     method:'POST',
     headers:{'Content-Type':'application/json','x-session-token':getToken()},
     body:JSON.stringify({system,user})

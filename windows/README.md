@@ -18,6 +18,7 @@ Slik setter du opp:
    - Dashboard: http://localhost:7474
    - Første start kan ta noen minutter.
    - Bare denne PC-en når Hive. Vil du åpne den fra andre enheter på nettet ditt, legg `HOST=0.0.0.0` i `.env` og velg et sterkt passord. Uten eget passord nekter serveren å starte på nettet.
+   - Fem feil passord på rad gir ett minutts pause. Andre nettsider får ikke snakke med Hive, bortsett fra adresser du legger i `ALLOWED_ORIGINS`.
 5. Stopp: `windows\stop_hive.bat`. Skru av autostart: `windows\uninstall_autostart.bat`.
 
 ## HiveNet Seek
