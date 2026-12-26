@@ -23,7 +23,7 @@ export const discordApi = (token, { base = API, fetch: get = fetch } = {}) => as
 
 export class Gateway {
   constructor({ token, url, onEvent, onFatal = () => {}, WebSocket: WS = globalThis.WebSocket, pause = 1000 }) {
-    Object.assign(this, { token, url, onEvent, onFatal, WS, firstPause: pause, pause, session: null, resumeUrl: null, seq: null, stopped: false });
+    Object.assign(this, { token, url, onEvent, onFatal, WS, firstPause: pause, pause, session: null, resumeUrl: null, seq: null, misses: 0, stopped: false });
   }
   connect() {
     if (this.stopped) return;
@@ -41,7 +41,7 @@ export class Gateway {
     this.clear(); this.ws = null;
     if (this.stopped) return;
     if (FATAL[code]) { this.stopped = true; return this.onFatal(FATAL[code]); }
-    if (code === 4007 || code === 4009) this.session = null;
+    if (code === 4007 || code === 4009 || ++this.misses >= 3) this.session = null; // svarer ikke adressen for gjenopptakelse, starter vi på nytt
     setTimeout(() => this.connect(), this.pause * (1 + Math.random()));
     this.pause = Math.min(this.pause * 2, 60000);
   }
@@ -52,7 +52,7 @@ export class Gateway {
       this.waiting = true; this.send(1, this.seq);
     };
     if (op === 10) {
-      clearTimeout(this.hello); this.waiting = false;
+      clearTimeout(this.hello); this.waiting = false; this.misses = 0;
       this.first = setTimeout(() => { beat(); this.beat = setInterval(beat, d.heartbeat_interval); }, d.heartbeat_interval * Math.random());
       if (this.session) this.send(6, { token: this.token, session_id: this.session, seq: this.seq });
       else this.send(2, { token: this.token, intents: 0, properties: { os: process.platform, browser: 'blackordia', device: 'blackordia' } });

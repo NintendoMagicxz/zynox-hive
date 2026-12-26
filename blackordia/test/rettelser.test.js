@@ -57,3 +57,8 @@ test('ny ID mens den gamle slettes, blir ikke slettet med den', async t => {
   d.slow = 1500; const gone = one.erase(u), fresh = await one.create('11'); await gone; const id = fresh.client.s.me.id; await fresh.client.save(); await one.stop();
   const two = await start(); assert.equal(two.users.get('11')?.client.s.me.id, id);
 });
+test('gateway: gir opp en død gjenopptakelse og starter på nytt', async () => {
+  const urls = []; class WS extends EventTarget { constructor(url) { super(); urls.push(url); this.readyState = 1; setTimeout(() => this.dispatchEvent(new Event('error')), 1); } send() {} close() {} }
+  const g = new Gateway({ token: 't', url: 'wss://hoved', WebSocket: WS, pause: 1, onEvent() {} }); Object.assign(g, { session: 's', resumeUrl: 'wss://borte', seq: 5 });
+  g.connect(); await wait(400); g.stop(); assert.ok(urls[0].startsWith('wss://borte')); assert.ok(urls.at(-1).startsWith('wss://hoved'));
+});
