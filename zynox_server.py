@@ -5,7 +5,7 @@ Deployed on Railway. Reads all config from environment variables.
 Never hardcode secrets in this file.
 """
 
-import os, json, datetime, requests
+import os, sys, json, datetime, secrets, requests
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 
@@ -20,9 +20,9 @@ except ImportError:
 app = Flask(__name__, static_folder=None)
 CORS(app)
 
-CLAUDE_MODEL   = "claude-sonnet-4-20250514"
+CLAUDE_MODEL   = "claude-sonnet-5-6"
 CLAUDE_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
-ZYNOX_PASSWORD = os.getenv("ZYNOX_PASSWORD", "ZynoX123")
+ZYNOX_PASSWORD = os.getenv("ZYNOX_PASSWORD", "").strip()
 ZAPIER_URL     = os.getenv("ZAPIER_WEBHOOK_URL", "")
 TG_TOKEN       = os.getenv("TELEGRAM_BOT_TOKEN", "")
 TG_CHAT        = os.getenv("TELEGRAM_CHAT_ID", "")
@@ -31,10 +31,15 @@ PORT           = int(os.getenv("PORT", 7474))
 HOST           = os.getenv("HOST") or ("127.0.0.1" if os.name == "nt" else "0.0.0.0")
 LOG_FILE       = "zynox_log.json"
 
+# This password was the public default in the repo, so it only counts on this machine.
+PUBLIC_PASSWORD = "ZynoX123"
+if HOST not in ("127.0.0.1", "localhost", "::1") and ZYNOX_PASSWORD in ("", PUBLIC_PASSWORD):
+    sys.exit("ZYNOX_PASSWORD is missing or is the old public default. Set your own password before opening the server to a network.")
+
 sessions = set()
 
 from seek import create_seek
-app.register_blueprint(create_seek(sessions, ZYNOX_PASSWORD == "ZynoX123"))
+app.register_blueprint(create_seek(sessions, ZYNOX_PASSWORD == PUBLIC_PASSWORD))
 
 AGENTS = [
     {
@@ -64,17 +69,24 @@ AGENTS = [
 ]
 
 def make_token():
-    import random, time
-    return str(random.random()) + str(time.time())
+    return secrets.token_urlsafe(32)
+
+def claude_text(data):
+    """Joins the text blocks; replies can start with thinking blocks."""
+    text = "".join(b["text"] for b in data.get("content", []) if b.get("type") == "text").strip()
+    if not text:
+        raise RuntimeError(f"Claude returned no text (stop reason: {data.get('stop_reason')})")
+    return text
 
 def call_claude(system, user):
     headers = {"x-api-key": CLAUDE_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"}
     r = requests.post("https://api.anthropic.com/v1/messages", headers=headers, json={
-        "model": CLAUDE_MODEL, "max_tokens": 600,
+        "model": CLAUDE_MODEL, "max_tokens": 4000,
+        "output_config": {"effort": "low"},  # thinking is always on and counts toward max_tokens
         "system": system, "messages": [{"role": "user", "content": user}]
     }, timeout=60)
     r.raise_for_status()
-    return r.json()["content"][0]["text"].strip()
+    return claude_text(r.json())
 
 def run_agent(agent, prompt):
     try:
@@ -113,8 +125,11 @@ def status():
 
 @app.route("/api/login", methods=["POST"])
 def login():
-    data = request.json or {}
-    if data.get("password", "") == ZYNOX_PASSWORD:
+    if not ZYNOX_PASSWORD:
+        return jsonify({"ok": False, "error": "Set ZYNOX_PASSWORD in .env and restart the server"}), 503
+    data = request.get_json(silent=True)
+    password = data.get("password") if isinstance(data, dict) else None
+    if isinstance(password, str) and secrets.compare_digest(password.encode(), ZYNOX_PASSWORD.encode()):
         token = make_token()
         sessions.add(token)
         return jsonify({"ok": True, "token": token})
@@ -148,6 +163,8 @@ def run_hive():
 
 @app.route("/api/history")
 def history():
+    if request.headers.get("x-session-token", "") not in sessions:
+        return jsonify({"error": "Not authenticated"}), 401
     try:
         with open(LOG_FILE) as f:
             log = json.load(f)

@@ -495,7 +495,7 @@ async function callClaude(system,user){
   });
   if(!r.ok){const e=await r.json();throw new Error(e.error?.message||r.statusText)}
   const d=await r.json();
-  return d.content[0].text.trim();
+  return d.result;
 }
 
 // ── HIVE LAUNCH ──

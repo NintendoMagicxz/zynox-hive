@@ -917,7 +917,8 @@ function scoreColor(v) {
 // ── History ──
 async function loadHistory() {
   try {
-    const r = await fetch('/api/history');
+    const r = await fetch('/api/history', { headers: { 'x-session-token': SESSION_TOKEN } });
+    if (!r.ok) return;
     const log = await r.json();
     const el = document.getElementById('history-list');
     if (!log.length) { el.innerHTML = '<div style="font-size:12px;color:var(--muted);padding:8px;">No runs yet.</div>'; return; }

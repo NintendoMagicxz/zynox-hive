@@ -21,7 +21,7 @@ SETUP:
 import os, json, datetime, requests, time
 
 # ── Config ─────────────────────────────────────────────────────────────────────
-CLAUDE_MODEL   = "claude-sonnet-4-20250514"
+CLAUDE_MODEL   = "claude-sonnet-5-6"
 CLAUDE_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 OLLAMA_URL     = "http://localhost:11434/api/generate"
 OLLAMA_MODEL   = "qwen2.5:7b"
@@ -101,6 +101,13 @@ def check_ollama():
     except Exception:
         return False
 
+def claude_text(data):
+    """Joins the text blocks; replies can start with thinking blocks."""
+    text = "".join(b["text"] for b in data.get("content", []) if b.get("type") == "text").strip()
+    if not text:
+        raise RuntimeError(f"Claude returned no text (stop reason: {data.get('stop_reason')})")
+    return text
+
 def call_claude(system: str, user: str) -> str:
     headers = {
         "x-api-key": CLAUDE_API_KEY,
@@ -109,14 +116,14 @@ def call_claude(system: str, user: str) -> str:
     }
     payload = {
         "model": CLAUDE_MODEL,
-        "max_tokens": 600,
+        "max_tokens": 4000,
+        "output_config": {"effort": "low"},  # thinking is always on and counts toward max_tokens
         "system": system,
         "messages": [{"role": "user", "content": user}]
     }
-    r = requests.post("https://api.anthropic.com/v1/messages", headers=headers, json=payload, timeout=30)
+    r = requests.post("https://api.anthropic.com/v1/messages", headers=headers, json=payload, timeout=60)
     r.raise_for_status()
-    data = r.json()
-    return data["content"][0]["text"].strip()
+    return claude_text(r.json())
 
 def call_ollama(system: str, user: str) -> str:
     prompt = f"{system}\n\nUser: {user}\nAssistant:"

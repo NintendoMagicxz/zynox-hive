@@ -82,12 +82,16 @@ def call_claude(prompt: str) -> str:
     import anthropic
     client = anthropic.Anthropic(api_key=CLAUDE_API_KEY)
     msg = client.messages.create(
-        model="claude-sonnet-4-20250514",
-        max_tokens=800,
+        model="claude-sonnet-5-6",
+        max_tokens=4000,
+        extra_body={"output_config": {"effort": "low"}},  # thinking is always on and counts toward max_tokens
         system=SYSTEM_PROMPT,
         messages=[{"role": "user", "content": prompt}]
     )
-    return msg.content[0].text.strip()
+    text = "".join(b.text for b in msg.content if b.type == "text").strip()
+    if not text:
+        raise RuntimeError(f"Claude returned no text (stop reason: {msg.stop_reason})")
+    return text
 
 def call_ollama(prompt: str) -> str:
     full_prompt = f"{SYSTEM_PROMPT}\n\nUser: {prompt}\nAssistant:"
