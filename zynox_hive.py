@@ -291,6 +291,7 @@ def main():
         print(f"  1 — Run full hive on a new objective")
         print(f"  2 — View recent hive outputs")
         print(f"  3 — Check system status")
+        print(f"  4 — Run Trinidad process (Lys → Skygge → Balanse)")
         print(f"  0 — Shut down hive")
         print()
 
@@ -307,6 +308,10 @@ def main():
             online = check_internet()
             ollama = check_ollama()
             print(f"  Internet: {'Online' if online else 'Offline'}  |  Ollama: {'Ready' if ollama else 'Not running'}\n")
+
+        elif cmd == "4":
+            from trinidad import trinidad_session
+            trinidad_session(online)
 
         elif cmd == "1":
             print(f"\n  What's the objective, {USER_NAME}?")
