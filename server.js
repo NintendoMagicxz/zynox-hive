@@ -6,6 +6,7 @@ const http  = require('http');
 const https = require('https');
 const fs    = require('fs');
 const path  = require('path');
+const crypto = require('crypto');
 
 // ── Load .env ─────────────────────────────────────────────────────────────────
 const envPath = path.join(__dirname, '.env');
@@ -23,7 +24,7 @@ if (fs.existsSync(envPath)) {
 }
 
 // ── Config from .env ──────────────────────────────────────────────────────────
-const PASSWORD    = env.ZYNOX_PASSWORD    || 'ZynoX123';
+const PASSWORD    = env.ZYNOX_PASSWORD    || '';
 const API_KEY     = env.ANTHROPIC_API_KEY || '';
 const ZAPIER_URL  = env.ZAPIER_WEBHOOK_URL || '';
 const TG_TOKEN    = env.TELEGRAM_BOT_TOKEN || '';
@@ -31,6 +32,7 @@ const TG_CHAT     = env.TELEGRAM_CHAT_ID   || '';
 const SHEET_ID    = env.GOOGLE_SHEET_ID    || '';
 const GOOGLE_KEY  = env.GOOGLE_CLIENT_SECRET || '';
 const PORT        = 3131;
+const HOST        = env.HOST || '127.0.0.1';
 const sessions    = new Set();
 
 // ── Load agents from .env ─────────────────────────────────────────────────────
@@ -40,7 +42,7 @@ while (env[`AGENT_${i}_NAME`]) {
   agents.push({
     name:  env[`AGENT_${i}_NAME`],
     role:  env[`AGENT_${i}_ROLE`],
-    model: env[`AGENT_${i}_MODEL`] || 'claude-sonnet-4-20250514'
+    model: env[`AGENT_${i}_MODEL`] || 'claude-sonnet-5-6'
   });
   i++;
 }
@@ -62,9 +64,15 @@ if (!API_KEY) {
   process.exit(1);
 }
 
+// This password was the public default in the repo, so it only counts on this machine.
+if (!['127.0.0.1', 'localhost', '::1'].includes(HOST) && ['', 'ZynoX123'].includes(PASSWORD)) {
+  console.log('  ERROR: set your own ZYNOX_PASSWORD in .env before opening the server to a network\n');
+  process.exit(1);
+}
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function makeToken() {
-  return Math.random().toString(36).slice(2) + Date.now().toString(36);
+  return crypto.randomBytes(32).toString('base64url');
 }
 
 function httpsPost(hostname, path, headers, body) {
@@ -127,8 +135,9 @@ function logToFile(entry) {
 // ── Claude API call ───────────────────────────────────────────────────────────
 async function callClaude(system, user, model) {
   const data = JSON.stringify({
-    model: model || 'claude-sonnet-4-20250514',
-    max_tokens: 600,
+    model: model || 'claude-sonnet-5-6',
+    max_tokens: 4000,
+    output_config: { effort: 'low' }, // thinking is always on and counts toward max_tokens
     system,
     messages: [{ role: 'user', content: user }]
   });
@@ -138,7 +147,10 @@ async function callClaude(system, user, model) {
   }, data);
   const parsed = JSON.parse(res.body);
   if (res.status !== 200) throw new Error(parsed.error?.message || 'API error ' + res.status);
-  return parsed.content[0].text.trim();
+  // Replies can start with thinking blocks, so pick the text by type
+  const text = parsed.content.filter(b => b.type === 'text').map(b => b.text).join('').trim();
+  if (!text) throw new Error('Claude returned no text (stop reason: ' + parsed.stop_reason + ')');
+  return text;
 }
 
 // ── HTTP Server ───────────────────────────────────────────────────────────────
@@ -172,7 +184,9 @@ const server = http.createServer((req, res) => {
   // LOGIN
   if (req.method === 'POST' && req.url === '/api/login') {
     readBody(({ password }) => {
-      if (password === PASSWORD) {
+      if (!PASSWORD) {
+        json(503, { ok: false, error: 'Set ZYNOX_PASSWORD in .env and restart the server' });
+      } else if (password === PASSWORD) {
         const token = makeToken();
         sessions.add(token);
         json(200, { ok: true, token });
@@ -277,6 +291,7 @@ const server = http.createServer((req, res) => {
 
   // HISTORY — return local log
   if (req.method === 'GET' && req.url === '/api/history') {
+    if (!authCheck()) return;
     try {
       const log = JSON.parse(fs.readFileSync(path.join(__dirname, 'zynox_log.json'), 'utf-8'));
       json(200, log.slice(-20).reverse());
@@ -286,8 +301,10 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // SERVE FILES
-  const file = (req.url === '/' || req.url === '/index.html') ? 'index.html' : req.url.slice(1);
+  // SERVE FILES — only these pages, so .env and the log can never be downloaded
+  const pages = { '/': 'index.html', '/index.html': 'index.html', '/setup.html': 'setup.html', '/nintendo_timeglass.html': 'nintendo_timeglass.html' };
+  const file = Object.hasOwn(pages, req.url) ? pages[req.url] : null;
+  if (!file) { res.writeHead(404); res.end('Not found'); return; }
   fs.readFile(path.join(__dirname, file), (err, content) => {
     if (err) { res.writeHead(404); res.end('Not found'); return; }
     res.writeHead(200);
@@ -295,4 +312,4 @@ const server = http.createServer((req, res) => {
   });
 });
 
-server.listen(PORT);
+server.listen(PORT, HOST);

@@ -1263,7 +1263,8 @@ function jScColor(v) {
 
 async function jLoadHistory() {
   try {
-    const r = await fetch('/api/history');
+    const r = await fetch('/api/history', { headers: { 'x-session-token': sessionStorage.getItem('zynox_token') || '' } });
+    if (!r.ok) return;
     const log = await r.json();
     const el = document.getElementById('j-history');
     if (!log.length) { el.innerHTML = '<div style="font-size:10px;color:#2a2a4a;padding:6px">No runs yet</div>'; return; }
