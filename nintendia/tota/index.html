@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TotA – Towers of the Akkani</title>
+<style>
+html,body{margin:0;height:100%;background:#05070d;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;color:#efe6cf;user-select:none}
+canvas{display:block;cursor:crosshair}
+.panel{position:absolute;background:rgba(9,13,24,.94);border:1px solid #E8B84A66;border-radius:12px;padding:16px;box-shadow:0 0 40px #000c,0 0 18px #E8B84A22 inset}
+.hidden{display:none!important}
+h1{margin:0;font-family:Cambria,Georgia,serif;letter-spacing:6px;font-size:46px;background:linear-gradient(90deg,#E8B84A,#fff2c4,#7FD3FF);-webkit-background-clip:text;background-clip:text;color:transparent;text-align:center}
+h2{margin:6px 0 14px;font-weight:400;color:#7FD3FF;text-align:center;font-size:16px;letter-spacing:2px}
+h3{margin:14px 0 8px;color:#E8B84A;font-size:14px;letter-spacing:2px;text-transform:uppercase}
+#menu{left:50%;top:50%;transform:translate(-50%,-50%);width:860px;max-width:96vw;max-height:94vh;overflow:auto}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.card{flex:1;min-width:170px;border:1px solid #ffffff22;border-radius:10px;padding:10px;cursor:pointer;background:#ffffff06;transition:.15s}
+.card:hover{border-color:#7FD3FF88}
+.card.sel{border-color:#E8B84A;background:#E8B84A18;box-shadow:0 0 14px #E8B84A44}
+.card b{display:block;font-size:17px}
+.card small{color:#aab3c5;display:block;margin-top:4px;line-height:1.35}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:middle}
+button{background:linear-gradient(#1b2338,#111727);color:#efe6cf;border:1px solid #E8B84A88;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button:hover{border-color:#7FD3FF;color:#fff}
+button.big{font-size:20px;padding:12px 34px;letter-spacing:3px;background:linear-gradient(#E8B84A,#a8791f);color:#1a1205;border:none;font-weight:700}
+.keys{color:#aab3c5;font-size:13px;line-height:1.6;columns:2}
+kbd{background:#1c2438;border:1px solid #ffffff33;border-radius:4px;padding:0 5px;font-size:12px;color:#fff}
+#train{right:12px;top:60px;width:270px;font-size:13px;max-height:calc(100vh - 80px);overflow:auto}
+#train label{display:block;margin:4px 0;cursor:pointer}
+#train .row button{flex:1;padding:5px 6px;font-size:12px}
+#shop{left:50%;top:50%;transform:translate(-50%,-50%);width:560px;max-height:88vh;overflow-y:auto}
+.item .price{white-space:nowrap;margin-left:10px}
+.item{display:flex;justify-content:space-between;align-items:center;border:1px solid #ffffff1c;border-radius:8px;padding:7px 10px;margin:5px 0;cursor:pointer}
+.item:hover{border-color:#E8B84A}
+.item.no{opacity:.4}
+.item span{color:#aab3c5;font-size:12px}
+.price{color:#E8B84A;font-weight:700}
+select{background:#111727;color:#efe6cf;border:1px solid #E8B84A66;border-radius:6px;padding:5px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="menu" class="panel">
+  <h1>TotA</h1><div style="text-align:center;color:#E8B84A;letter-spacing:4px;font-size:13px;margin-top:-4px">TOWERS OF THE AKKANI · NINTENDIA ARENA</div>
+  <h2>Solgarden <span style="color:#E8B84A">◆</span> mot <span style="color:#7FD3FF">◆</span> Kyanspira · 5 mot 5 · tre baner · 10 AI-er · offline</h2>
+  <h3>Velg helt</h3>
+  <div class="row" id="heroes"></div>
+  <h3>Modus</h3>
+  <div class="row" id="modes"></div>
+  <h3>Innstillinger</h3>
+  <div class="row" style="align-items:center;gap:18px">
+    <label>Lag: <select id="team"><option value="0">Solgarden (gull)</option><option value="1">Kyanspira (kyan)</option></select></label>
+    <label>Bane: <select id="lane"><option value="mid">Midt</option><option value="top">Topp</option><option value="bot">Bunn</option></select></label>
+    <label>Bot-nivå: <select id="diff"><option value="0">Lett</option><option value="1" selected>Normal</option><option value="2">Vanskelig</option></select></label>
+  </div>
+  <div style="text-align:center;margin:18px 0 8px"><button class="big" id="start">START</button></div>
+  <h3>Kontroller</h3>
+  <div class="keys">
+    <kbd>Høyreklikk</kbd> gå / angrip<br>
+    <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> evner mot musepekeren (R fra nivå 6)<br>
+    <kbd>S</kbd> stopp · <kbd>B</kbd> butikk (ved fontenen)<br>
+    <kbd>Space</kbd> sentrer kamera · <kbd>Y</kbd> lås/frigjør kamera<br>
+    <kbd>Piltaster</kbd> flytt kamera · <kbd>Hjul</kbd> zoom<br>
+    <kbd>Tab</kbd> resultattavle · <kbd>P</kbd> pause<br>
+    <kbd>+</kbd> / <kbd>−</kbd> hurtigspoling (opptil 64×)<br>
+    <kbd>T</kbd> treningspanel · <kbd>F</kbd> følg neste helt · <kbd>Esc</kbd> meny
+  </div>
+  <div id="series" style="text-align:center;color:#aab3c5;font-size:13px;margin-top:10px"></div>
+  <h3>AI-ligaen (10 AI-er)</h3>
+  <div id="menuLeague" style="font-size:13px;color:#c9cfdb"></div>
+</div>
+
+<div id="train" class="panel hidden">
+  <div style="color:#E8B84A;font-weight:700;letter-spacing:2px;margin-bottom:6px">TRENINGSPANEL <span style="float:right;color:#aab3c5;font-weight:400">[T]</span></div>
+  <label><input type="checkbox" id="o_gold"> Uendelig gull</label>
+  <label><input type="checkbox" id="o_cd"> Ingen nedkjøling</label>
+  <label><input type="checkbox" id="o_god"> Udødelig</label>
+  <label><input type="checkbox" id="o_struct"> Tårn kan ikke falle (evig bane)</label>
+  <label><input type="checkbox" id="o_creeps" checked> Kryp-bølger</label>
+  <label><input type="checkbox" id="o_ebots" checked> Fiende-helter aktive</label>
+  <label><input type="checkbox" id="o_auto"> Autopilot (bot styrer helten din)</label>
+  <label><input type="checkbox" id="o_restart" checked> Ny kamp automatisk (uendelig)</label>
+  <div style="margin:8px 0 4px">Hastighet: <b id="spd">1×</b></div>
+  <div class="row"><button data-s="1">1×</button><button data-s="2">2×</button><button data-s="4">4×</button><button data-s="8">8×</button><button data-s="16">16×</button><button data-s="64">64×</button></div>
+  <div class="row" style="margin-top:8px"><button id="b_lvl">+1 nivå</button><button id="b_dummy">Dukke ved mus</button></div>
+  <div class="row" style="margin-top:6px"><button id="b_cd">Nullstill evner</button><button id="b_wave">Send bølge</button></div>
+  <div class="row" style="margin-top:6px"><button id="b_pause">Pause</button><button id="b_reset">Ny kamp</button></div>
+  <div id="tstats" style="margin-top:10px;color:#aab3c5;line-height:1.5"></div>
+  <div id="leaguebox">
+  <div style="color:#E8B84A;font-weight:700;letter-spacing:2px;margin:10px 0 4px">AI-LIGA</div>
+  <div class="row"><button id="b_turbo">⚡ Turbo-trening</button></div>
+  <div id="lstats" style="margin-top:6px;font-size:12px;line-height:1.45"></div>
+  <div class="row" style="margin-top:6px"><button id="b_lexp">⬇ Lagre liga</button><button id="b_limp">⬆ Last liga</button><input id="limp" type="file" accept=".json" hidden></div>
+  </div>
+</div>
+
+<div id="shop" class="panel hidden">
+  <div style="display:flex;justify-content:space-between;align-items:center"><b style="color:#E8B84A;letter-spacing:3px">FONTENE-BUTIKKEN</b><span id="shopgold" class="price"></span></div>
+  <div id="shopnote" style="color:#aab3c5;font-size:12px;margin:4px 0 6px"></div>
+  <div id="items"></div>
+  <div style="text-align:right;margin-top:8px"><button id="shopclose">Lukk [B]</button></div>
+</div>
+
+<script src="results/league.js"></script>
+<script>
+"use strict";
+// ===================== GRUNNLAG =====================
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let VW,VH,DPR;
+function resize(){DPR=Math.min(2,window.devicePixelRatio||1);VW=innerWidth;VH=innerHeight;cv.width=VW*DPR;cv.height=VH*DPR;cv.style.width=VW+'px';cv.style.height=VH+'px';}
+addEventListener('resize',resize);resize();
+
+const MAP=3200, STEP=1/30;
+const GOLD='#E8B84A', CYAN='#7FD3FF';
+const TEAMS=[{name:'Solgarden',col:GOLD,dim:'#5e4718'},{name:'Kyanspira',col:CYAN,dim:'#1f4c63'}];
+const BASE=[{x:340,y:2860},{x:2860,y:340}];
+const FOUNT=[{x:140,y:3060},{x:3060,y:140}];
+const LANE_PTS={top:[BASE[0],{x:370,y:370},BASE[1]],mid:[BASE[0],BASE[1]],bot:[BASE[0],{x:2830,y:2830},BASE[1]]};
+const DIFF=[{dmg:.8,cast:.35,gold:.8},{dmg:1,cast:.65,gold:1},{dmg:1.15,cast:.95,gold:1.25}];
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+function lanePts(lane,team){const p=LANE_PTS[lane];return team===0?p:p.slice().reverse();}
+function pathAt(pts,f){let tot=0;const seg=[];for(let i=0;i<pts.length-1;i++){const d=Math.hypot(pts[i+1].x-pts[i].x,pts[i+1].y-pts[i].y);seg.push(d);tot+=d;}let t=f*tot;for(let i=0;i<seg.length;i++){if(t<=seg[i]){const k=t/seg[i];return{x:pts[i].x+(pts[i+1].x-pts[i].x)*k,y:pts[i].y+(pts[i+1].y-pts[i].y)*k};}t-=seg[i];}const e=pts[pts.length-1];return{x:e.x,y:e.y};}
+function segDist(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy;let t=l?((p.x-a.x)*dx+(p.y-a.y)*dy)/l:0;t=clamp(t,0,1);return Math.hypot(p.x-a.x-dx*t,p.y-a.y-dy*t);}
+
+// ===================== HELTER (originale) =====================
+function towardPt(h,x,y,max){const dx=x-h.x,dy=y-h.y,d=Math.hypot(dx,dy)||1;const k=Math.min(1,max/d);return{x:h.x+dx*k,y:h.y+dy*k,dx:dx/d,dy:dy/d};}
+const HEROES={
+ akkani:{name:'Akkani',title:'Gullmagiker',col:'#ffcf5a',hp:560,dmg:46,range:550,aspd:1.6,speed:300,armor:2,ranged:true,proj:'#ffd56b',
+  desc:'Fjernmagiker. Solflamme-skudd, gullsteg (teleport), helende sang og Supernova.',
+  shop:['amp','cdr','hp','speed','amp','hp'],
+  ab:[
+   {n:'Solflamme',cd:6,range:1000,ai:'nuke',fn:(h,x,y,L,A)=>lineShot(h,x,y,{speed:1000,range:1000,dmg:(90+26*L)*A,r:24,col:'#ffb52e',magic:1})},
+   {n:'Gullsteg',cd:12,range:550,ai:'blink',fn:(h,x,y)=>{const p=towardPt(h,x,y,550);burst(h.x,h.y,'#ffd56b');h.x=p.x;h.y=p.y;h.order=null;burst(h.x,h.y,'#ffd56b');}},
+   {n:'Akkani-sang',cd:16,range:450,ai:'heal',fn:(h,x,y,L,A)=>{for(const u of G.units)if(u.kind==='hero'&&u.alive&&u.team===h.team&&dist(u,h)<450){u.hp=Math.min(u.maxhp,u.hp+(90+22*L)*A);txt(u.x,u.y-30,'+'+Math.round((90+22*L)*A),'#7dff9a');}ring(h.x,h.y,450,'#7dff9a');}},
+   {n:'Supernova',cd:60,range:800,rad:320,ai:'ultPoint',fn:(h,x,y,L,A)=>{const p=towardPt(h,x,y,800);G.zones.push({x:p.x,y:p.y,r:320,team:h.team,src:h,delay:.7,burst:(260+45*L)*A,col:'#ffb52e',t:.7});}}
+  ]},
+ zynox:{name:'Zynox',title:'Hive-kriger',col:'#e0a12a',hp:740,dmg:58,range:150,aspd:1.4,speed:320,armor:5,ranged:false,
+  desc:'Nærkamp-kriger. Svermstøt (dash), bikube-virvel, voksskjold og Dronningens brøl (stun).',
+  shop:['dmg','armor','hp','as','dmg','armor'],
+  ab:[
+   {n:'Svermstøt',cd:7,range:420,ai:'dash',fn:(h,x,y,L,A)=>{const p=towardPt(h,x,y,420);h.dash={x:p.x,y:p.y,speed:1500,dmg:(70+20*L)*A,hit:new Set()};h.order=null;}},
+   {n:'Bikube-virvel',cd:8,range:260,rad:260,ai:'aoeSelf',fn:(h,x,y,L,A)=>{for(const u of enemiesNear(h,h,260,true))dealDamage(h,u,(65+18*L)*A,true);ring(h.x,h.y,260,'#ffcf5a');}},
+   {n:'Voksskjold',cd:14,range:0,ai:'buff',fn:(h)=>{h.shieldT=3.5;ring(h.x,h.y,60,'#fff2b0');}},
+   {n:'Dronningens brøl',cd:50,range:420,rad:420,ai:'ultSelf',fn:(h,x,y,L,A)=>{for(const u of enemiesNear(h,h,420,true)){u.stun=Math.max(u.stun,1.6);dealDamage(h,u,(150+30*L)*A,true);}ring(h.x,h.y,420,'#ffe08a');}}
+  ]},
+ tenneth:{name:'Tenneth',title:'Kyanskytter',col:'#7FD3FF',hp:580,dmg:52,range:650,aspd:1.5,speed:305,armor:2,ranged:true,proj:'#bfeaff',
+  desc:'Langtrekkende skytter. Isspyd gjennom fiender, flerskudd, vindløp og Stjerneregn.',
+  shop:['as','dmg','speed','dmg','as','hp'],
+  ab:[
+   {n:'Isspyd',cd:5,range:1100,ai:'nuke',fn:(h,x,y,L,A)=>lineShot(h,x,y,{speed:1300,range:1100,dmg:(85+22*L)*A,r:18,col:CYAN,pierce:1,magic:1,slow:[.7,1.5]})},
+   {n:'Flerskudd',cd:9,range:800,ai:'nuke',fn:(h,x,y,L,A)=>{const a0=Math.atan2(y-h.y,x-h.x);for(let i=-2;i<=2;i++){const a=a0+i*.16;lineShot(h,h.x+Math.cos(a)*800,h.y+Math.sin(a)*800,{speed:1200,range:800,dmg:(50+13*L)*A,r:14,col:'#bfeaff'});}}},
+   {n:'Vindløp',cd:14,range:0,ai:'buff',fn:(h)=>{h.hasteT=3.5;ring(h.x,h.y,50,CYAN);}},
+   {n:'Stjerneregn',cd:55,range:900,rad:300,ai:'ultPoint',fn:(h,x,y,L,A)=>{const p=towardPt(h,x,y,900);G.zones.push({x:p.x,y:p.y,r:300,team:h.team,src:h,t:3,dps:(110+18*L)*A,col:CYAN,stars:1});}}
+  ]},
+ timeglass:{name:'Timeglass',title:'Tidsvokter',col:'#c9a2ff',hp:610,dmg:44,range:500,aspd:1.6,speed:300,armor:3,ranged:true,proj:'#e4d1ff',
+  desc:'Kontroll og støtte. Sandbinding (sakker ned), tidsfelt, spole tilbake 3 sek og Timeglass-stopp.',
+  shop:['cdr','hp','amp','armor','speed','hp'],
+  ab:[
+   {n:'Sandbinding',cd:7,range:950,ai:'nuke',fn:(h,x,y,L,A)=>lineShot(h,x,y,{speed:900,range:950,dmg:(70+18*L)*A,r:22,col:'#e8c98a',magic:1,slow:[.5,2.2]})},
+   {n:'Tidsfelt',cd:12,range:800,rad:300,ai:'point',fn:(h,x,y,L,A)=>{const p=towardPt(h,x,y,800);G.zones.push({x:p.x,y:p.y,r:300,team:h.team,src:h,t:4,dps:(22+6*L)*A,slow:.55,col:'#c9a2ff'});}},
+   {n:'Spole tilbake',cd:20,range:0,ai:'rewind',fn:(h)=>{const o=h.hist[0];if(!o)return;burst(h.x,h.y,'#c9a2ff');h.x=o.x;h.y=o.y;h.hp=Math.max(h.hp,o.hp);h.order=null;burst(h.x,h.y,'#c9a2ff');}},
+   {n:'Timeglass-stopp',cd:60,range:480,rad:480,ai:'ultSelf',fn:(h,x,y,L,A)=>{for(const u of enemiesNear(h,h,480,true)){u.stun=Math.max(u.stun,2.2);dealDamage(h,u,(100+20*L)*A,true);}ring(h.x,h.y,480,'#c9a2ff');}}
+  ]},
+ lumora:{name:'Lumora',title:'Perlevokter',col:'#9ff5d8',hp:680,dmg:50,range:180,aspd:1.5,speed:310,armor:4,ranged:false,
+  desc:'Tøff nærkamp-vokter. Perlekast, krystallmur-sjokk, perleskjold på allierte og Tidevann.',
+  shop:['hp','armor','regen','hp','dmg','armor'],
+  ab:[
+   {n:'Perlekast',cd:6,range:850,ai:'nuke',fn:(h,x,y,L,A)=>lineShot(h,x,y,{speed:1000,range:850,dmg:(75+20*L)*A,r:22,col:'#9ff5d8',magic:1,stun:.9})},
+   {n:'Krystallsjokk',cd:9,range:300,rad:300,ai:'aoeSelf',fn:(h,x,y,L,A)=>{for(const u of enemiesNear(h,h,300,true)){dealDamage(h,u,(60+16*L)*A,true);u.slowT=2;u.slowM=.6;}ring(h.x,h.y,300,'#9ff5d8');}},
+   {n:'Perleskjold',cd:13,range:600,ai:'heal',fn:(h)=>{let b=h,bv=h.hp/h.maxhp;for(const u of G.units)if(u.kind==='hero'&&u.alive&&u.team===h.team&&dist(u,h)<600&&u.hp/u.maxhp<bv){b=u;bv=u.hp/u.maxhp;}b.shieldT=4;ring(b.x,b.y,60,'#9ff5d8');}},
+   {n:'Tidevann',cd:55,range:1000,ai:'ultPoint',rad:260,fn:(h,x,y,L,A)=>lineShot(h,x,y,{speed:800,range:1000,dmg:(220+40*L)*A,r:110,col:'#9ff5d8',pierce:1,magic:1,stun:1.2})}
+  ]}
+};
+const ITEMS={
+ dmg:{n:'Gullsverd',d:'+20 angrepsskade',cost:450,dmg:20},
+ armor:{n:'Krystallrustning',d:'+7 rustning',cost:400,armor:7},
+ hp:{n:'Hjertesten',d:'+320 liv',cost:500,hp:320},
+ speed:{n:'Vingesko',d:'+55 fart',cost:400,speed:55},
+ cdr:{n:'Timeglass-sand',d:'−15 % nedkjøling',cost:700,cdr:.15},
+ amp:{n:'Akkani-amulett',d:'+30 % evneskade',cost:850,amp:.3},
+ as:{n:'Zynox-stikk',d:'+30 % angrepsfart',cost:550,as:.3},
+ regen:{n:'Livsdråpe',d:'+5 liv/sek',cost:350,regen:5},
+ nring:{n:'Ninghanyms Ring',d:'+150 liv, +8 skade, +3 rustning, +10 % evneskade. Hver evne du bruker gir 4 % av maks liv tilbake.',cost:1100,hp:150,dmg:8,armor:3,amp:.1,uniq:1,col:'#7dff9a'},
+ nshard:{n:'Ninghanyms Shard',d:'Q får et ekko: evnen kastes én gang til 0,35 s senere med 50 % kraft, og Q får −20 % nedkjøling. (Zynox: Svermstøt gir +60 % skade.)',cost:1400,uniq:1,col:'#7FD3FF'},
+ nscep:{n:'Ninghanyms Scepter',d:'Oppgraderer R (ultimate): +35 % skade, −30 % nedkjøling, og R kan brukes fra nivå 4. +200 liv, +10 % evneskade.',cost:2800,hp:200,amp:.1,uniq:1,col:'#E8B84A'}
+};
+const NING=['nring','nshard','nscep'];
+const hasIt=(h,k)=>h.items.includes(k);
+function canBuy(h,k){return h.items.length<6&&h.gold>=ITEMS[k].cost&&!(ITEMS[k].uniq&&hasIt(h,k));}
+
+// ===================== TILSTAND =====================
+let G=null, UID=0;
+const SEL={hero:'akkani',mode:'match',team:0,lane:'mid',diff:1};
+let SERIES=JSON.parse(localStorage.getItem('nintendiaArenaSeries')||'{"games":0,"wins":[0,0],"time":0,"pg":0,"pw":0}');
+const cam={x:BASE[0].x,y:BASE[0].y,z:.8,lock:true,follow:0};
+const mouse={x:0,y:0,wx:0,wy:0};
+let feed=[],texts=[],fxs=[];
+
+function unit(o){return Object.assign({id:++UID,alive:true,r:16,hp:100,maxhp:100,dmg:10,range:100,aspd:1,acd:0,speed:0,armor:0,regen:0,stun:0,slowT:0,slowM:1,shieldT:0,hasteT:0,target:null,ranged:false,dmgMul:1,face:0,swing:0},o);}
+
+
+// ===================== TotA AI-LIGA =====================
+const AGENT_NAMES=['ZynoXiouS.ai','TENNETH.ai','Akkanio.ai','Nintendia.ai','Timerinjiouia.ai','Synergio.ai','Zendinjo.ai','Elohimio.ai','Frederinjuo.ai','Balansio.ai'];
+const GKEYS=['aggression','retreatHp','heroFocus','lastHitBias','towerCaution','pushBias','abilityEager','groupUp'];
+const defG=()=>({aggression:.5,retreatHp:.5,heroFocus:.5,lastHitBias:.5,towerCaution:.5,pushBias:.5,abilityEager:.5,groupUp:.3});
+function mutG(g,s){const n={};for(const k of GKEYS){const u=Math.max(1e-9,Math.random()),v=Math.random();n[k]=clamp(g[k]+Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)*s,0,1);}return n;}
+function freshLeague(){return{matches:0,round:0,agents:AGENT_NAMES.map((name,i)=>({name,genome:i===0?defG():mutG(defG(),.25),elo:1000,wins:0,games:0,gen:0,kills:0,deaths:0}))};}
+let LEAGUE=null;
+try{LEAGUE=JSON.parse(localStorage.getItem('totaLeague')||'null');}catch(e){}
+if(!LEAGUE&&window.TOTA_LEAGUE){LEAGUE=JSON.parse(JSON.stringify(window.TOTA_LEAGUE));for(const a of LEAGUE.agents){a.kills=a.kills||0;a.deaths=a.deaths||0;}}
+if(!LEAGUE||!LEAGUE.agents||LEAGUE.agents.length!==10)LEAGUE=freshLeague();
+function saveLeague(){try{localStorage.setItem('totaLeague',JSON.stringify(LEAGUE));}catch(e){}}
+function agentOf(name){return LEAGUE.agents.find(a=>a.name===name);}
+function leagueRecord(){
+  // kun rene AI-mot-AI-kamper teller i ligaen
+  if(G.mode!=='sim'||!G.roster)return;
+  const t=G.roster.map(r=>r.map(agentOf));
+  const avg=t.map(x=>x.reduce((s,a)=>s+a.elo,0)/x.length);
+  const e0=1/(1+Math.pow(10,(avg[1]-avg[0])/400));
+  for(const team of [0,1]){const won=G.winner===team?1:0,exp=team?1-e0:e0;for(const a of t[team]){a.elo+=24*(won-exp);a.games++;a.wins+=won;}}
+  for(const h of G.units)if(h.kind==='hero'&&h.agent){const a=agentOf(h.agent);if(a){a.kills+=h.kills;a.deaths+=h.deaths;}}
+  LEAGUE.matches++;
+  if(LEAGUE.matches%20===0){
+    const s=LEAGUE.agents.slice().sort((a,b)=>b.elo-a.elo),best=s[0],worst=s[s.length-1];
+    worst.genome=mutG(best.genome,.12);worst.gen++;LEAGUE.round++;
+    addFeed(worst.name+' lærer av '+best.name+' (gen '+worst.gen+')','#b9f5c8');
+  }
+  saveLeague();
+}
+function leagueHTML(n){
+  const s=LEAGUE.agents.slice().sort((a,b)=>b.elo-a.elo).slice(0,n||10);
+  return '<div style="margin-bottom:4px">'+LEAGUE.matches+' AI-kamper spilt</div>'+s.map((a,i)=>'<div style="display:flex;justify-content:space-between;gap:6px"><span>'+(i+1)+'. <b style="color:'+(i===0?GOLD:'#efe6cf')+'">'+a.name+'</b></span><span>'+Math.round(a.elo)+' · '+(a.games?Math.round(100*a.wins/a.games):0)+'% · g'+a.gen+'</span></div>').join('');
+}
+
+function newGame(){
+  UID=0;feed=[];texts=[];fxs=[];
+  const opts=G?G.opts:{gold:false,cd:false,god:false,struct:false,creeps:true,ebots:true,auto:false,restart:true};
+  G={t:0,units:[],projs:[],zones:[],kills:[0,0],waveT:4,over:false,winner:-1,overT:0,mode:SEL.mode,diff:SEL.diff,speed:SEL.mode==='sim'?8:1,paused:false,opts,player:null,ptTeam:SEL.mode==='sim'?-1:SEL.team};
+  if(SEL.mode==='match'){opts.gold=opts.cd=opts.god=opts.struct=opts.auto=false;opts.creeps=opts.ebots=true;opts.restart=false;}
+  if(SEL.mode==='sim'){opts.restart=true;}
+  buildStructures();
+  const keys=Object.keys(HEROES);
+  const lanes=['top','top','mid','bot','bot'];
+  const ag=AGENT_NAMES.slice().sort(()=>Math.random()-.5);let agi=0;
+  G.roster=[[],[]];
+  for(const team of [0,1]){
+    const pool=keys.slice().sort(()=>Math.random()-.5);
+    let li=lanes.slice();
+    for(let i=0;i<5;i++){
+      let key=pool[i%pool.length],isP=false,lane;
+      if(G.mode!=='sim'&&team===SEL.team&&i===0){key=SEL.hero;isP=true;lane=SEL.lane;li.splice(li.indexOf(lane),1);}
+      else{lane=li.shift();if(isP===false&&G.mode!=='sim'&&team===SEL.team&&key===SEL.hero)key=pool[(i+1)%pool.length];}
+      const h=makeHero(key,team,lane,isP);
+      if(isP){h.agent='DU';}else{const a=agentOf(ag[agi++]);h.agent=a.name;h.genome=a.genome;G.roster[team].push(a.name);}
+      if(G.mode!=='sim'&&team!==SEL.team){h.dmgMul=DIFF[G.diff].dmg;h.goldMul=DIFF[G.diff].gold;}
+      G.units.push(h);if(isP)G.player=h;
+    }
+  }
+  if(G.player){cam.x=G.player.x;cam.y=G.player.y;cam.lock=true;}else{cam.x=1600;cam.y=1600;cam.z=.45;cam.lock=false;cam.follow=-1;}
+  document.getElementById('train').classList.toggle('hidden',G.mode==='match');
+  syncTrainUI();
+}
+function buildStructures(){
+  for(const team of [0,1]){
+    for(const lane of ['top','mid','bot']){
+      const pts=lanePts(lane,team);
+      for(const [f,tier] of [[0.36,1],[0.19,2]]){
+        const p=pathAt(pts,f);
+        const hp=tier===1?1900:2600;
+        G.units.push(unit({kind:'tower',team,lane,tier,x:p.x,y:p.y,r:34,hp,maxhp:hp,dmg:tier===1?125:165,range:650,aspd:1,armor:14,ranged:true}));
+      }
+    }
+    G.units.push(unit({kind:'core',team,x:BASE[team].x,y:BASE[team].y,r:62,hp:5000,maxhp:5000,armor:16,dmg:0,range:0}));
+  }
+}
+function makeHero(key,team,lane,isP){
+  const d=HEROES[key],f=FOUNT[team];
+  const h=unit({kind:'hero',key,def:d,team,lane,x:f.x+rnd(-40,40),y:f.y+rnd(-40,40),r:21,level:1,xp:0,gold:600,items:[],cds:[0,0,0,0],kills:0,deaths:0,cs:0,isPlayer:isP,respawn:0,hist:[],histT:0,thinkT:Math.random()*.3,order:null,aggroT:0,amp:0,cdr:0,goldMul:1,retreat:false});
+  recalc(h);h.hp=h.maxhp;return h;
+}
+function recalc(h){
+  const d=h.def,L=h.level-1;let hp=d.hp+85*L,dmg=d.dmg+3.5*L,armor=d.armor+.35*L,speed=d.speed,regen=2+.25*L,as=1,amp=0,cdr=0;
+  for(const k of h.items){const I=ITEMS[k];hp+=I.hp||0;dmg+=I.dmg||0;armor+=I.armor||0;speed+=I.speed||0;regen+=I.regen||0;as+=I.as||0;amp+=I.amp||0;cdr+=I.cdr||0;}
+  const ratio=h.maxhp?h.hp/h.maxhp:1;
+  Object.assign(h,{maxhp:hp,dmg,armor,speed:Math.min(520,speed),regen,aspd:d.aspd/as,amp,cdr:Math.min(.45,cdr),range:d.range,ranged:d.ranged});
+  h.hp=ratio*hp;
+}
+const xpNeed=l=>160+l*95;
+function gainXp(h,x){if(h.level>=18)return;h.xp+=x;while(h.level<18&&h.xp>=xpNeed(h.level)){h.xp-=xpNeed(h.level);h.level++;recalc(h);h.hp=Math.min(h.maxhp,h.hp+85);if(onScreen(h))txt(h.x,h.y-46,'NIVÅ '+h.level,'#fff2b0',1.4);}}
+
+// ===================== KAMP =====================
+function invuln(u){
+  if(u.kind==='tower'){if(G.opts.struct&&G.mode==='train')return true;if(u.tier===1)return false;return G.units.some(t=>t.kind==='tower'&&t.team===u.team&&t.lane===u.lane&&t.tier===1&&t.alive);}
+  if(u.kind==='core'){if(G.opts.struct&&G.mode==='train')return true;return !G.units.some(t=>t.kind==='tower'&&t.team===u.team&&t.tier===2&&!t.alive)&&G.units.filter(t=>t.kind==='tower'&&t.team===u.team&&t.tier===2).length===3;}
+  return false;
+}
+function targetable(u,team){return u.alive&&u.team!==team&&!(u.kind==='hero'&&u.respawn>0);}
+function enemiesNear(src,c,rad,noStruct){const out=[];for(const u of G.units){if(!targetable(u,src.team))continue;if(noStruct&&(u.kind==='tower'||u.kind==='core'))continue;if(u.kind==='dummy'&&src.team===u.team)continue;if(dist(u,c)<rad+u.r)out.push(u);}return out;}
+function dealDamage(src,tgt,amt,magic){
+  if(!tgt.alive||(tgt.kind==='hero'&&tgt.respawn>0))return;
+  if((tgt.kind==='tower'||tgt.kind==='core')&&invuln(tgt))return;
+  let a=amt*(src?src.dmgMul||1:1);
+  if(!magic)a*=100/(100+Math.max(0,tgt.armor)*6);
+  if(tgt.shieldT>0)a*=.5;
+  if(tgt.kind==='tower'||tgt.kind==='core'){if(src&&src.kind==='hero')a*=.8;}
+  tgt.hp-=a;
+  if(tgt.kind==='dummy'){tgt.log.push([G.t,a]);tgt.lastHit=G.t;}
+  if(src&&src.kind==='hero'){tgt.lastHeroHit=src;tgt.lastHeroHitT=G.t;if(tgt.kind==='hero')src.aggroT=2.5;}
+  if(G.player&&(src===G.player||tgt===G.player)&&a>=3&&G.speed<=4)txt(tgt.x+rnd(-10,10),tgt.y-tgt.r-14,Math.round(a),tgt===G.player?'#ff7070':(magic?'#a8e3ff':'#fff'),.8);
+  if(tgt.isPlayer&&G.opts.god&&G.mode==='train')tgt.hp=Math.max(tgt.hp,1);
+  if(tgt.kind==='dummy')tgt.hp=Math.max(tgt.hp,1);
+  if(tgt.hp<=0)die(tgt,src);
+}
+function die(u,src){
+  const killer=(src&&src.kind==='hero')?src:(u.lastHeroHit&&G.t-u.lastHeroHitT<8&&u.lastHeroHit.team!==u.team?u.lastHeroHit:null);
+  if(u.kind==='creep'){
+    u.alive=false;
+    if(src&&src.kind==='hero'&&src.team!==u.team){src.gold+=u.bounty*(src.goldMul||1);src.cs++;if(src.isPlayer&&G.speed<=4)txt(u.x,u.y-20,'+'+u.bounty,GOLD,1);}
+    const near=G.units.filter(h=>h.kind==='hero'&&h.team!==u.team&&h.respawn<=0&&dist(h,u)<1200);
+    for(const h of near)gainXp(h,u.xp*1.4/Math.max(1,near.length));
+  }else if(u.kind==='hero'){
+    u.deaths++;u.respawn=G.mode==='train'?4:Math.min(40,5+u.level*1.8);u.hp=0;u.order=null;u.dash=null;u.retreat=false;
+    G.kills[1-u.team]++;
+    if(killer){killer.kills++;killer.gold+=(200+u.level*15)*(killer.goldMul||1);}
+    const near=G.units.filter(h=>h.kind==='hero'&&h.team!==u.team&&h.respawn<=0&&dist(h,u)<1300);
+    for(const h of near)gainXp(h,(120+u.level*35)/Math.max(1,near.length)*1.5);
+    const nm=x=>x.agent&&x.agent!=='DU'?x.agent:x.def.name;addFeed((killer?nm(killer):'Tårnet')+' tok '+nm(u),TEAMS[1-u.team].col);
+  }else if(u.kind==='tower'){
+    u.alive=false;
+    for(const h of G.units)if(h.kind==='hero'&&h.team!==u.team)h.gold+=160;
+    addFeed(TEAMS[1-u.team].name+' felte et tårn ('+laneName(u.lane)+')',TEAMS[1-u.team].col);burst(u.x,u.y,TEAMS[u.team].col,60);
+  }else if(u.kind==='core'){
+    u.alive=false;burst(u.x,u.y,TEAMS[u.team].col,120);endGame(1-u.team);
+  }else{u.alive=false;}
+}
+const laneName=l=>({top:'topp',mid:'midt',bot:'bunn'})[l];
+function endGame(w){
+  if(G.over)return;G.over=true;G.winner=w;G.overT=3.5;
+  SERIES.games++;SERIES.wins[w]++;SERIES.time+=G.t;
+  if(G.player){SERIES.pg++;if(G.player.team===w)SERIES.pw++;}
+  localStorage.setItem('nintendiaArenaSeries',JSON.stringify(SERIES));
+  leagueRecord();
+  addFeed(TEAMS[w].name+' VANT!',TEAMS[w].col);
+}
+function lineShot(h,x,y,o){const dx=x-h.x,dy=y-h.y,d=Math.hypot(dx,dy)||1;G.projs.push(Object.assign({line:true,x:h.x,y:h.y,dx:dx/d,dy:dy/d,trav:0,team:h.team,src:h,hit:new Set()},o));}
+const ultLvl=h=>hasIt(h,'nscep')?4:6;
+function abCd(h,i){let c=h.def.ab[i].cd*(1-h.cdr);if(i===3&&hasIt(h,'nscep'))c*=.7;if(i===0&&hasIt(h,'nshard'))c*=.8;return c;}
+function castAb(h,i,x,y){
+  if(!h.alive||h.respawn>0||h.stun>0)return false;
+  const ab=h.def.ab[i];if(!ab)return false;
+  if(i===3&&h.level<ultLvl(h))return false;
+  const free=h.isPlayer&&G.opts.cd&&G.mode==='train';
+  if(h.cds[i]>0&&!free)return false;
+  let A=1+h.amp;
+  if(i===3&&hasIt(h,'nscep'))A*=1.35;
+  if(i===0&&hasIt(h,'nshard')&&ab.ai==='dash')A*=1.6;
+  ab.fn(h,x,y,h.level,A);
+  if(i===0&&hasIt(h,'nshard')&&ab.ai!=='dash')(G.echoes=G.echoes||[]).push({h,i,x,y,A:A*.5,t:.35});
+  if(hasIt(h,'nring')){const g=h.maxhp*.04;h.hp=Math.min(h.maxhp,h.hp+g);if(onScreen(h))txt(h.x,h.y-34,'+'+Math.round(g),'#7dff9a',.7);}
+  h.cds[i]=free?0:abCd(h,i);
+  return true;
+}
+function moveToward(u,x,y,dt,stop){
+  const dx=x-u.x,dy=y-u.y,d=Math.hypot(dx,dy);if(d<=stop+.5)return true;
+  const sp=u.speed*(u.slowT>0?u.slowM:1)*(u.hasteT>0?1.4:1)*dt;const k=Math.min(1,sp/d);
+  u.x=clamp(u.x+dx*k,20,MAP-20);u.y=clamp(u.y+dy*k,20,MAP-20);u.face=Math.atan2(dy,dx);if(u.trav!==undefined)u.trav+=sp;
+  return d-sp<=stop;
+}
+function tryAttack(u,t,dt){
+  const d=dist(u,t)-u.r-t.r;
+  if(d>u.range){moveToward(u,t.x,t.y,dt,0);return false;}
+  u.face=Math.atan2(t.y-u.y,t.x-u.x);
+  if(u.acd<=0){
+    u.acd=u.aspd;u.swing=.15;
+    if(u.ranged)G.projs.push({homing:true,x:u.x,y:u.y,tgt:t,src:u,speed:u.kind==='tower'?1100:900,dmg:u.dmg,col:u.kind==='tower'?TEAMS[u.team].col:(u.def&&u.def.proj||TEAMS[u.team].col),r:u.kind==='tower'?9:6});
+    else dealDamage(u,t,u.dmg,false);
+  }
+  return true;
+}
+function findTarget(u,rad,heroPenalty){
+  let best=null,bs=1e9;
+  for(const e of G.units){
+    if(!targetable(e,u.team)||e.kind==='dummy')continue;
+    const d=dist(u,e);if(d>rad+e.r)continue;
+    if((e.kind==='tower'||e.kind==='core')&&invuln(e))continue;
+    let s=d;
+    if(e.kind==='hero')s+=e.aggroT>0&&heroPenalty<400?-300:heroPenalty;
+    if(e.kind==='tower'||e.kind==='core')s+=150;
+    if(s<bs){bs=s;best=e;}
+  }
+  return best;
+}
+function spawnWave(){
+  const m=1+G.t/60*.03;
+  for(const team of [0,1])for(const lane of ['top','mid','bot']){
+    const pts=lanePts(lane,team);
+    for(let i=0;i<4;i++){
+      const ranged=i===3,p=pathAt(pts,.045-i*.006);
+      G.units.push(unit({kind:'creep',team,lane,pts,wp:1,x:p.x+rnd(-25,25),y:p.y+rnd(-25,25),r:ranged?12:14,hp:(ranged?320:470)*m,maxhp:(ranged?320:470)*m,dmg:(ranged?30:21)*m,range:ranged?440:70,aspd:1,speed:310,armor:ranged?0:2,ranged,trav:0,bounty:ranged?55:40,xp:ranged?80:60}));
+    }
+  }
+}
+
+// ===================== AI =====================
+function creepAI(c,dt){
+  let t=c.target;
+  if(!t||!t.alive||!targetable(t,c.team)||dist(c,t)>700||((t.kind==='tower'||t.kind==='core')&&invuln(t)))t=c.target=findTarget(c,500,250);
+  if(t){tryAttack(c,t,dt);return;}
+  const wp=c.pts[c.wp];if(moveToward(c,wp.x,wp.y,dt,40))c.wp=Math.min(c.wp+1,c.pts.length-1);
+}
+function towerAI(tw){
+  if(tw.kind!=='tower')return;
+  let t=tw.target;
+  const ok=x=>x&&targetable(x,tw.team)&&x.kind!=='dummy'&&dist(tw,x)<=tw.range+x.r;
+  let pri=null;
+  for(const e of G.units)if(e.kind==='hero'&&e.aggroT>0&&ok(e)){pri=e;break;}
+  if(pri)t=pri;
+  if(!ok(t)){t=null;let bd=1e9;for(const e of G.units){if(!ok(e)||e.kind==='tower'||e.kind==='core')continue;const d=dist(tw,e)+(e.kind==='hero'?500:0);if(d<bd){bd=d;t=e;}}}
+  tw.target=t;
+  if(t&&tw.acd<=0){tw.acd=tw.aspd;G.projs.push({homing:true,x:tw.x,y:tw.y-30,tgt:t,src:tw,speed:1100,dmg:tw.dmg*(t.kind==='creep'?1.6:1),col:TEAMS[tw.team].col,r:9});}
+}
+function enemyTowerCovering(p,team){for(const u of G.units)if(u.kind==='tower'&&u.alive&&u.team!==team&&dist(u,p)<u.range+30)return u;return null;}
+function laneFront(h){
+  let best=null,bt=-1;
+  for(const u of G.units)if(u.kind==='creep'&&u.alive&&u.team===h.team&&u.lane===h.lane&&u.trav>bt){bt=u.trav;best=u;}
+  const b=BASE[h.team];
+  if(best){const dx=b.x-best.x,dy=b.y-best.y,d=Math.hypot(dx,dy)||1,back=h.ranged?230:80;return{x:best.x+dx/d*back,y:best.y+dy/d*back};}
+  let tw=null;for(const u of G.units)if(u.kind==='tower'&&u.alive&&u.team===h.team&&u.lane===h.lane&&(!tw||u.tier<tw.tier))tw=u;
+  if(tw)return{x:tw.x,y:tw.y};
+  return{x:b.x,y:b.y};
+}
+function botShop(h){
+  if(h.items.length>=6)return;
+  // etter 2 vanlige ting: Ring, så Shard, så Scepter når botten har råd
+  if(h.items.length>=2){const k=NING.find(k=>!hasIt(h,k));if(k&&h.gold>=ITEMS[k].cost){h.gold-=ITEMS[k].cost;h.items.push(k);recalc(h);return;}}
+  const nb=h.items.filter(k=>!ITEMS[k].uniq).length;
+  const want=h.def.shop[nb];if(!want)return;
+  if(h.items.length>=6-NING.filter(k=>!hasIt(h,k)).length)return;
+  if(h.gold>=ITEMS[want].cost){h.gold-=ITEMS[want].cost;h.items.push(want);recalc(h);}
+}
+function botCast(h,tgt,mode){
+  const g=h.genome||defG();
+  const chance=(G.ptTeam>=0&&h.team!==G.ptTeam)?DIFF[G.diff].cast:.4+g.abilityEager*.6;
+  if(Math.random()>chance)return;
+  const hr=h.hp/h.maxhp;
+  for(let i=0;i<4;i++){
+    const ab=h.def.ab[i];if(h.cds[i]>0||(i===3&&h.level<ultLvl(h)))continue;
+    const d=tgt?dist(h,tgt):1e9;
+    let cast=false,x=tgt?tgt.x:h.x,y=tgt?tgt.y:h.y;
+    if(tgt&&tgt.kind==='hero'){x+=(tgt.order&&tgt.order.type==='move'?(tgt.order.x-tgt.x)*.12:0);y+=(tgt.order&&tgt.order.type==='move'?(tgt.order.y-tgt.y)*.12:0);}
+    switch(ab.ai){
+      case'nuke':case'point':cast=tgt&&d<ab.range*.95&&(tgt.kind==='hero'||(mode==='farm'&&Math.random()<.08));break;
+      case'dash':cast=tgt&&tgt.kind==='hero'&&d<ab.range+80&&d>120;break;
+      case'aoeSelf':cast=tgt&&d<ab.rad*.9&&(tgt.kind==='hero'||(mode==='farm'&&enemiesNear(h,h,ab.rad,true).length>=3));break;
+      case'buff':cast=tgt&&tgt.kind==='hero'&&d<500;break;
+      case'heal':cast=hr<.6||G.units.some(u=>u.kind==='hero'&&u.alive&&u.respawn<=0&&u.team===h.team&&u.hp/u.maxhp<.45&&dist(u,h)<400);break;
+      case'rewind':cast=hr<.35&&h.hist[0]&&h.hist[0].hp>h.hp*1.3;break;
+      case'blink':if(mode==='flee'){cast=true;x=FOUNT[h.team].x;y=FOUNT[h.team].y;}else cast=tgt&&tgt.kind==='hero'&&tgt.hp/tgt.maxhp<.3&&d>h.range&&d<h.range+500;break;
+      case'ultPoint':cast=tgt&&tgt.kind==='hero'&&d<ab.range*.9&&(tgt.hp/tgt.maxhp<.75);break;
+      case'ultSelf':cast=tgt&&tgt.kind==='hero'&&d<ab.rad*.8;break;
+    }
+    if(mode==='flee'&&ab.ai!=='blink'&&ab.ai!=='rewind'&&ab.ai!=='heal'&&ab.ai!=='buff')cast=false;
+    if(cast&&castAb(h,i,x,y))return;
+  }
+}
+function botThink(h){
+  const hr=h.hp/h.maxhp,fp=FOUNT[h.team],g=h.genome||defG();
+  if(G.mode!=='sim'&&G.ptTeam>=0&&h.team!==G.ptTeam&&!G.opts.ebots){h.order={type:'move',x:fp.x,y:fp.y};return;}
+  if(dist(h,fp)<550)botShop(h);
+  if(h.retreat){if(hr>.93)h.retreat=false;else{h.order={type:'move',x:fp.x,y:fp.y};const th=nearestEnemyHero(h,500);if(th)botCast(h,th,'flee');return;}}
+  if(hr<.12+g.retreatHp*.3){h.retreat=true;h.order={type:'move',x:fp.x,y:fp.y};botCast(h,nearestEnemyHero(h,600),'flee');return;}
+  const myTower=enemyTowerCovering(h,h.team);
+  const alliesUnder=myTower?G.units.filter(u=>u.kind==='creep'&&u.alive&&u.team===h.team&&dist(u,myTower)<myTower.range).length:0;
+  // helter
+  let best=null,bs=9;
+  for(const e of G.units){if(e.kind!=='hero'||!targetable(e,h.team))continue;const d=dist(h,e);if(d>500+g.heroFocus*700)continue;const s=e.hp/e.maxhp+d/3000;if(s<bs){bs=s;best=e;}}
+  if(best){
+    const eh=best.hp/best.maxhp,eUnder=enemyTowerCovering(best,h.team);
+    const attacked=h.lastHeroHit===best&&G.t-h.lastHeroHitT<2;
+    const fight=(eh<.2+g.aggression*.4||hr>eh+.3-g.aggression*.36||attacked&&hr>.45)&&(!eUnder||(eh<.08+(1-g.towerCaution)*.2&&hr>.55));
+    if(fight){h.order={type:'attack',t:best};botCast(h,best,'fight');return;}
+  }
+  if(myTower&&alliesUnder<Math.round(g.towerCaution*4)){const b=BASE[h.team],dx=b.x-h.x,dy=b.y-h.y,d=Math.hypot(dx,dy)||1;h.order={type:'move',x:h.x+dx/d*320,y:h.y+dy/d*320};return;}
+  // tårn
+  for(const e of G.units){if((e.kind==='tower'||e.kind==='core')&&e.alive&&e.team!==h.team&&dist(h,e)<900&&!invuln(e)){const cr=G.units.filter(u=>u.kind==='creep'&&u.alive&&u.team===h.team&&dist(u,e)<e.range).length;if(cr>=Math.round(3-g.pushBias*3)||e.kind==='core'||e.target&&e.target.kind==='creep'){h.order={type:'attack',t:e};return;}}}
+  // kryp
+  let cb=null,cv2=1e9;
+  for(const e of G.units){if(e.kind!=='creep'||!targetable(e,h.team))continue;const d=dist(h,e);if(d>h.range+350)continue;if(enemyTowerCovering(e,h.team)&&alliesUnder<Math.round(g.towerCaution*4))continue;const s=e.hp*(.5+g.lastHitBias)+d*.5;if(s<cv2){cv2=s;cb=e;}}
+  if(cb){h.order={type:'attack',t:cb};botCast(h,cb,'farm');return;}
+  let p=laneFront(h);
+  if(g.groupUp>.6&&G.t>600){const al=G.units.filter(u=>u.kind==='hero'&&u!==h&&u.team===h.team&&u.respawn<=0);if(al.length){const c={x:al.reduce((s,u)=>s+u.x,0)/al.length,y:al.reduce((s,u)=>s+u.y,0)/al.length};p={x:(p.x+c.x)/2,y:(p.y+c.y)/2};}}
+  h.order={type:'move',x:p.x+rnd(-40,40),y:p.y+rnd(-40,40)};
+}
+function nearestEnemyHero(h,rad){let b=null,bd=rad;for(const e of G.units)if(e.kind==='hero'&&targetable(e,h.team)){const d=dist(h,e);if(d<bd){bd=d;b=e;}}return b;}
+
+// ===================== STEG =====================
+function step(dt){
+  G.t+=dt;
+  if(G.opts.creeps||G.mode!=='train'){G.waveT-=dt;if(G.waveT<=0){spawnWave();G.waveT=30;}}
+  if(G.echoes&&G.echoes.length){for(const e of G.echoes){e.t-=dt;if(e.t<=0){e.dead=1;const h=e.h;if(h.alive&&h.respawn<=0){h.def.ab[e.i].fn(h,e.x,e.y,h.level,e.A);burst(h.x,h.y,'#7FD3FF',14);}}}G.echoes=G.echoes.filter(e=>!e.dead);}
+  const units=G.units;
+  for(const u of units){
+    if(!u.alive)continue;
+    if(u.acd>0)u.acd-=dt;if(u.swing>0)u.swing-=dt;if(u.stun>0)u.stun-=dt;if(u.slowT>0)u.slowT-=dt;if(u.shieldT>0)u.shieldT-=dt;if(u.hasteT>0)u.hasteT-=dt;if(u.aggroT>0)u.aggroT-=dt;
+    if(u.kind==='hero')heroStep(u,dt);
+    else if(u.kind==='creep'){if(u.stun<=0)creepAI(u,dt);}
+    else if(u.kind==='tower')towerAI(u);
+    else if(u.kind==='dummy'){if(G.t-u.lastHit>3)u.hp=u.maxhp;}
+  }
+  // prosjektiler
+  for(const p of G.projs){
+    if(p.homing){
+      const t=p.tgt;if(!t.alive||(t.kind==='hero'&&t.respawn>0)){p.dead=1;continue;}
+      const dx=t.x-p.x,dy=t.y-p.y,d=Math.hypot(dx,dy),s=p.speed*dt;
+      if(d<=s+t.r*.5){dealDamage(p.src,t,p.dmg,false);p.dead=1;}else{p.x+=dx/d*s;p.y+=dy/d*s;}
+    }else{
+      const s=p.speed*dt;p.x+=p.dx*s;p.y+=p.dy*s;p.trav+=s;
+      for(const u of G.units){
+        if(!targetable(u,p.team)||u.kind==='tower'||u.kind==='core'||p.hit.has(u.id))continue;
+        if(u.kind==='dummy'&&u.team===p.team)continue;
+        if(dist(u,p)<u.r+p.r){p.hit.add(u.id);dealDamage(p.src,u,p.dmg,p.magic);if(p.slow){u.slowT=p.slow[1];u.slowM=p.slow[0];}if(p.stun)u.stun=Math.max(u.stun,p.stun);if(!p.pierce){p.dead=1;break;}}
+      }
+      if(p.trav>=p.range)p.dead=1;
+    }
+  }
+  G.projs=G.projs.filter(p=>!p.dead);
+  // soner
+  for(const z of G.zones){
+    if(z.delay>0){z.delay-=dt;if(z.delay<=0&&z.burst){for(const u of enemiesNear(z.src,z,z.r,true))dealDamage(z.src,u,z.burst,true);burst(z.x,z.y,z.col,70);z.dead=1;}continue;}
+    z.t-=dt;if(z.t<=0){z.dead=1;continue;}
+    for(const u of enemiesNear(z.src,z,z.r,true)){if(z.dps)dealDamage(z.src,u,z.dps*dt,true);if(z.slow){u.slowT=.3;u.slowM=z.slow;}}
+  }
+  G.zones=G.zones.filter(z=>!z.dead);
+  // dytting
+  const mob=units.filter(u=>u.alive&&(u.kind==='hero'&&u.respawn<=0||u.kind==='creep'));
+  for(let i=0;i<mob.length;i++){const a=mob[i];for(let j=i+1;j<mob.length;j++){const b=mob[j];const dx=b.x-a.x,dy=b.y-a.y,rr=a.r+b.r;if(dx>rr||dx<-rr||dy>rr||dy<-rr)continue;const d=Math.hypot(dx,dy)||.01;if(d<rr){const push=(rr-d)*.25;a.x-=dx/d*push;a.y-=dy/d*push;b.x+=dx/d*push;b.y+=dy/d*push;}}}
+  for(const a of mob)for(const s of units)if(s.alive&&(s.kind==='tower'||s.kind==='core')){const dx=a.x-s.x,dy=a.y-s.y,d=Math.hypot(dx,dy)||.01,rr=a.r+s.r*.8;if(d<rr){a.x=s.x+dx/d*rr;a.y=s.y+dy/d*rr;}}
+  G.units=units.filter(u=>u.alive||u.kind==='hero');
+  if(G.t>45*60&&!G.over){const sc=[0,0];for(const u of G.units)if(u.kind==='tower'||u.kind==='core')sc[u.team]+=u.alive?u.hp:0;endGame(sc[0]>=sc[1]?0:1);}
+}
+function heroStep(h,dt){
+  if(h.respawn>0){h.respawn-=dt;if(h.respawn<=0){const f=FOUNT[h.team];h.x=f.x+rnd(-30,30);h.y=f.y+rnd(-30,30);h.hp=h.maxhp;h.order=null;h.hist=[];}return;}
+  for(let i=0;i<4;i++)if(h.cds[i]>0)h.cds[i]-=dt;
+  h.hp=Math.min(h.maxhp,h.hp+h.regen*dt);
+  const f=FOUNT[h.team];if(dist(h,f)<420)h.hp=Math.min(h.maxhp,h.hp+h.maxhp*.12*dt);
+  const ef=FOUNT[1-h.team];if(dist(h,ef)<480){h.hp-=400*dt;if(h.hp<=0)die(h,null);}
+  h.gold+=2.2*dt*(h.goldMul||1);
+  if(h.isPlayer&&G.opts.gold&&G.mode==='train')h.gold=Math.max(h.gold,99999);
+  h.histT+=dt;if(h.histT>=.25){h.histT=0;h.hist.push({x:h.x,y:h.y,hp:h.hp});if(h.hist.length>12)h.hist.shift();}
+  if(h.dash){const d=h.dash;const done=moveTowardFast(h,d.x,d.y,d.speed*dt);for(const u of enemiesNear(h,h,60,true))if(!d.hit.has(u.id)){d.hit.add(u.id);dealDamage(h,u,d.dmg,true);}if(done)h.dash=null;return;}
+  if(h.stun>0)return;
+  const bot=!h.isPlayer||(G.opts.auto&&G.mode==='train');
+  if(bot){h.thinkT-=dt;if(h.thinkT<=0){h.thinkT=.25;botThink(h);}}
+  const o=h.order;
+  if(o&&o.type==='attack'){if(!targetable(o.t,h.team)||((o.t.kind==='tower'||o.t.kind==='core')&&invuln(o.t)))h.order=null;else{tryAttack(h,o.t,dt);return;}}
+  if(o&&o.type==='move'){if(moveToward(h,o.x,o.y,dt,4))h.order=null;return;}
+  if(!bot){const t=findTarget(h,h.range+100,0);if(t&&t.kind!=='core')tryAttack(h,t,dt);}
+}
+function moveTowardFast(u,x,y,s){const dx=x-u.x,dy=y-u.y,d=Math.hypot(dx,dy);if(d<=s){u.x=x;u.y=y;return true;}u.x+=dx/d*s;u.y+=dy/d*s;return false;}
+
+// ===================== EFFEKTER =====================
+function onScreen(u){const s=w2s(u.x,u.y);return s.x>-100&&s.y>-100&&s.x<VW+100&&s.y<VH+100;}
+function txt(x,y,t,col,life){if(texts.length>80)return;texts.push({x,y,t:String(t),col,life:life||.9,max:life||.9});}
+function burst(x,y,col,n){if(G&&G.speed>8)return;fxs.push({x,y,col,r:8,max:n||40,life:.45,type:'burst'});}
+function ring(x,y,r,col){if(G&&G.speed>8)return;fxs.push({x,y,col,r,life:.5,type:'ring'});}
+function addFeed(t,col){feed.push({t,col,time:performance.now()});if(feed.length>6)feed.shift();}
+
+// ===================== KART (forhåndstegnet) =====================
+const mapCv=document.createElement('canvas');mapCv.width=mapCv.height=1600;
+(function drawMap(){
+  const m=mapCv.getContext('2d'),s=.5;
+  const g=m.createRadialGradient(800,800,100,800,800,1200);g.addColorStop(0,'#16241d');g.addColorStop(1,'#0b1310');m.fillStyle=g;m.fillRect(0,0,1600,1600);
+  // elv
+  m.strokeStyle='rgba(127,211,255,.22)';m.lineWidth=210*s;m.lineCap='round';m.beginPath();m.moveTo(0,0);m.lineTo(1600,1600);m.stroke();
+  m.strokeStyle='rgba(127,211,255,.12)';m.lineWidth=300*s;m.stroke();
+  // baner
+  for(const k in LANE_PTS){const p=LANE_PTS[k];m.strokeStyle='#3a3120';m.lineWidth=150*s;m.lineJoin='round';m.beginPath();m.moveTo(p[0].x*s,p[0].y*s);for(const q of p)m.lineTo(q.x*s,q.y*s);m.stroke();m.strokeStyle='#4a3e26';m.lineWidth=110*s;m.stroke();m.strokeStyle='rgba(232,184,74,.12)';m.lineWidth=4;m.setLineDash([10,14]);m.stroke();m.setLineDash([]);}
+  // baser
+  for(const t of [0,1]){const b=BASE[t],f=FOUNT[t];const gg=m.createRadialGradient(b.x*s,b.y*s,10,b.x*s,b.y*s,330);gg.addColorStop(0,t?'rgba(127,211,255,.35)':'rgba(232,184,74,.35)');gg.addColorStop(1,'rgba(0,0,0,0)');m.fillStyle=gg;m.beginPath();m.arc(b.x*s,b.y*s,330,0,7);m.fill();m.strokeStyle=TEAMS[t].col+'88';m.lineWidth=3;m.beginPath();m.arc(f.x*s,f.y*s,210,0,7);m.stroke();}
+  // trær (seedet)
+  let seed=7;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const segs=[];for(const k in LANE_PTS){const p=LANE_PTS[k];for(let i=0;i<p.length-1;i++)segs.push([p[i],p[i+1]]);}
+  let n=0;
+  for(let tries=0;tries<6000&&n<650;tries++){
+    const p={x:R()*MAP,y:R()*MAP};
+    if(segs.some(([a,b])=>segDist(p,a,b)<130))continue;
+    if(Math.abs(p.x-p.y)/1.414<140)continue;
+    if(dist(p,BASE[0])<700||dist(p,BASE[1])<700)continue;
+    const r=(22+R()*26)*s,hue=R();
+    m.fillStyle='rgba(0,0,0,.35)';m.beginPath();m.arc(p.x*s+4,p.y*s+5,r,0,7);m.fill();
+    m.fillStyle=hue<.15?'#3b2a52':hue<.3?'#1d3f45':'#1d3a26';m.beginPath();m.arc(p.x*s,p.y*s,r,0,7);m.fill();
+    m.fillStyle=hue<.15?'#5a417d':hue<.3?'#2b5f66':'#2b5636';m.beginPath();m.arc(p.x*s-r*.25,p.y*s-r*.25,r*.6,0,7);m.fill();
+    if(R()<.05){m.fillStyle=R()<.5?'rgba(232,184,74,.8)':'rgba(127,211,255,.8)';m.beginPath();m.arc(p.x*s,p.y*s,2.2,0,7);m.fill();}
+    n++;
+  }
+  // akkani-runer i midten
+  m.strokeStyle='rgba(232,184,74,.25)';m.lineWidth=2;for(let i=0;i<3;i++){m.beginPath();m.arc(800,800,60+i*24,0,7);m.stroke();}
+})();
+
+// ===================== TEGNING =====================
+function w2s(x,y){return{x:(x-cam.x)*cam.z+VW/2,y:(y-cam.y)*cam.z+VH/2};}
+function s2w(x,y){return{x:(x-VW/2)/cam.z+cam.x,y:(y-VH/2)/cam.z+cam.y};}
+const mm={s:210,pad:12};
+function mmRect(){return{x:mm.pad,y:VH-mm.s-mm.pad,s:mm.s};}
+function barCol(u){if(!G.player)return TEAMS[u.team].col;return u.team===G.player.team?'#62e07a':'#ff5b5b';}
+function hpBar(x,y,w,h,f,col){ctx.fillStyle='rgba(0,0,0,.7)';ctx.fillRect(x-w/2-1,y-1,w+2,h+2);ctx.fillStyle=col;ctx.fillRect(x-w/2,y,w*clamp(f,0,1),h);}
+function render(rt){
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.fillStyle='#05070d';ctx.fillRect(0,0,VW,VH);
+  if(!G){return;}
+  // kart
+  const tl=w2s(0,0);ctx.drawImage(mapCv,tl.x,tl.y,MAP*cam.z,MAP*cam.z);
+  ctx.save();ctx.translate(VW/2,VH/2);ctx.scale(cam.z,cam.z);ctx.translate(-cam.x,-cam.y);
+  const now=performance.now()/1000;
+  const view={x0:cam.x-VW/2/cam.z-80,x1:cam.x+VW/2/cam.z+80,y0:cam.y-VH/2/cam.z-80,y1:cam.y+VH/2/cam.z+80};
+  const vis=u=>u.x>view.x0&&u.x<view.x1&&u.y>view.y0&&u.y<view.y1;
+  // fontener
+  for(const t of [0,1]){const f=FOUNT[t];ctx.fillStyle=TEAMS[t].col+'22';ctx.beginPath();ctx.arc(f.x,f.y,420,0,7);ctx.fill();ctx.fillStyle=TEAMS[t].col;ctx.globalAlpha=.6+.3*Math.sin(now*2);ctx.beginPath();ctx.arc(f.x,f.y,40,0,7);ctx.fill();ctx.globalAlpha=1;}
+  // soner
+  for(const z of G.zones){ctx.globalAlpha=z.delay>0?.25+.3*Math.sin(now*30):.22;ctx.fillStyle=z.col;ctx.beginPath();ctx.arc(z.x,z.y,z.r,0,7);ctx.fill();ctx.globalAlpha=.8;ctx.strokeStyle=z.col;ctx.lineWidth=3;ctx.stroke();
+    if(z.stars){for(let i=0;i<6;i++){const a=now*3+i,rr=(i*53+now*400)%z.r;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(z.x+Math.cos(a*2.1)*rr,z.y+Math.sin(a*1.3)*rr,4,0,7);ctx.fill();}}ctx.globalAlpha=1;}
+  // tårnrekkevidde nær spiller
+  if(G.player)for(const u of G.units)if(u.kind==='tower'&&u.alive&&u.team!==G.player.team&&dist(u,G.player)<u.range+260){ctx.strokeStyle='rgba(255,90,90,.45)';ctx.setLineDash([12,10]);ctx.lineWidth=2;ctx.beginPath();ctx.arc(u.x,u.y,u.range,0,7);ctx.stroke();ctx.setLineDash([]);}
+  // strukturer
+  for(const u of G.units){if(!u.alive||!vis(u))continue;
+    if(u.kind==='tower'){const c=TEAMS[u.team].col;ctx.fillStyle='#141a26';ctx.strokeStyle=c;ctx.lineWidth=3;ctx.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3;ctx.lineTo(u.x+Math.cos(a)*u.r,u.y+Math.sin(a)*u.r);}ctx.closePath();ctx.fill();ctx.stroke();
+      ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(u.x,u.y-62);ctx.lineTo(u.x+14,u.y-20);ctx.lineTo(u.x,u.y-6);ctx.lineTo(u.x-14,u.y-20);ctx.closePath();ctx.fill();ctx.fillStyle='#fff8';ctx.beginPath();ctx.moveTo(u.x,u.y-58);ctx.lineTo(u.x+5,u.y-22);ctx.lineTo(u.x,u.y-12);ctx.closePath();ctx.fill();
+      if(invuln(u)){ctx.strokeStyle='#ffffff55';ctx.lineWidth=2;ctx.beginPath();ctx.arc(u.x,u.y-20,46,0,7);ctx.stroke();}
+      hpBar(u.x,u.y-80,74,7,u.hp/u.maxhp,barCol(u));}
+    else if(u.kind==='core'){const c=TEAMS[u.team].col;ctx.save();ctx.translate(u.x,u.y);ctx.fillStyle=c+'33';ctx.beginPath();ctx.arc(0,0,u.r+20+6*Math.sin(now*2),0,7);ctx.fill();ctx.rotate(now*.6);ctx.fillStyle=c;ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-u.r);ctx.lineTo(u.r*.7,0);ctx.lineTo(0,u.r);ctx.lineTo(-u.r*.7,0);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+      if(invuln(u)){ctx.strokeStyle='#ffffff55';ctx.lineWidth=2;ctx.beginPath();ctx.arc(u.x,u.y,u.r+30,0,7);ctx.stroke();}
+      hpBar(u.x,u.y-u.r-34,110,9,u.hp/u.maxhp,barCol(u));}
+    else if(u.kind==='dummy'){ctx.fillStyle='#555c6a';ctx.beginPath();ctx.arc(u.x,u.y,u.r,0,7);ctx.fill();ctx.strokeStyle='#ff6b6b';ctx.lineWidth=3;for(const r of [u.r*.7,u.r*.4]){ctx.beginPath();ctx.arc(u.x,u.y,r,0,7);ctx.stroke();}
+      const recent=u.log.filter(e=>G.t-e[0]<5);u.log=recent;const sum=recent.reduce((a,e)=>a+e[1],0);const span=recent.length?Math.max(1,G.t-recent[0][0]):1;
+      ctx.fillStyle='#fff';ctx.font='bold 14px Segoe UI';ctx.textAlign='center';ctx.fillText('DPS '+Math.round(sum/span),u.x,u.y-u.r-10);}
+  }
+  // kryp
+  for(const u of G.units){if(u.kind!=='creep'||!u.alive||!vis(u))continue;const c=TEAMS[u.team].col;
+    ctx.fillStyle=TEAMS[u.team].dim;ctx.strokeStyle=c;ctx.lineWidth=2;ctx.beginPath();
+    if(u.ranged){ctx.moveTo(u.x,u.y-u.r);ctx.lineTo(u.x+u.r,u.y);ctx.lineTo(u.x,u.y+u.r);ctx.lineTo(u.x-u.r,u.y);ctx.closePath();}else ctx.arc(u.x,u.y,u.r,0,7);
+    ctx.fill();ctx.stroke();if(u.swing>0){ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(u.x+Math.cos(u.face)*u.r,u.y+Math.sin(u.face)*u.r,5,0,7);ctx.stroke();}
+    if(u.hp<u.maxhp)hpBar(u.x,u.y-u.r-9,28,4,u.hp/u.maxhp,barCol(u));
+    if(u.stun>0)stars(u,now);}
+  // helter
+  for(const u of G.units){if(u.kind!=='hero'||u.respawn>0||!vis(u))continue;drawHero(u,now);}
+  // prosjektiler
+  for(const p of G.projs){ctx.fillStyle=p.col;ctx.shadowColor=p.col;ctx.shadowBlur=p.r>30?30:12;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();if(p.line&&p.r>40){ctx.globalAlpha=.35;ctx.beginPath();ctx.arc(p.x-p.dx*40,p.y-p.dy*40,p.r*.8,0,7);ctx.fill();ctx.globalAlpha=1;}}
+  ctx.shadowBlur=0;
+  // fx
+  for(const f of fxs){const k=1-f.life/.5;ctx.globalAlpha=Math.max(0,f.life*2);ctx.strokeStyle=f.col;ctx.lineWidth=4;ctx.beginPath();ctx.arc(f.x,f.y,f.type==='ring'?f.r*(.4+.6*k):f.max*k+f.r,0,7);ctx.stroke();ctx.globalAlpha=1;f.life-=rt;}
+  fxs=fxs.filter(f=>f.life>0);
+  ctx.textAlign='center';
+  for(const t of texts){ctx.globalAlpha=Math.max(0,t.life/t.max);ctx.fillStyle=t.col;ctx.font='bold '+(t.t.length>4?16:15)+'px Segoe UI';ctx.strokeStyle='#000';ctx.lineWidth=3;ctx.strokeText(t.t,t.x,t.y);ctx.fillText(t.t,t.x,t.y);t.y-=40*rt;t.life-=rt;}
+  ctx.globalAlpha=1;texts=texts.filter(t=>t.life>0);
+  ctx.restore();
+  drawHUD(now);
+}
+function stars(u,now){ctx.fillStyle='#fff6a0';for(let i=0;i<3;i++){const a=now*5+i*2.1;ctx.beginPath();ctx.arc(u.x+Math.cos(a)*u.r,u.y-u.r-8+Math.sin(a)*4,3,0,7);ctx.fill();}}
+function drawHero(u,now){
+  const c=TEAMS[u.team].col,d=u.def;
+  if(u.isPlayer){ctx.strokeStyle='#ffffffaa';ctx.lineWidth=2;ctx.beginPath();ctx.arc(u.x,u.y,u.r+10+2*Math.sin(now*4),0,7);ctx.stroke();}
+  if(u.hasteT>0){ctx.fillStyle=CYAN+'55';ctx.beginPath();ctx.arc(u.x-Math.cos(u.face)*14,u.y-Math.sin(u.face)*14,u.r*.8,0,7);ctx.fill();}
+  ctx.fillStyle='rgba(0,0,0,.4)';ctx.beginPath();ctx.ellipse(u.x+3,u.y+u.r*.8,u.r,u.r*.4,0,0,7);ctx.fill();
+  const g=ctx.createRadialGradient(u.x-6,u.y-6,2,u.x,u.y,u.r);g.addColorStop(0,'#fff');g.addColorStop(.35,d.col);g.addColorStop(1,'#1a1a28');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(u.x,u.y,u.r,0,7);ctx.fill();
+  ctx.strokeStyle=c;ctx.lineWidth=4;ctx.stroke();
+  ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(u.x+Math.cos(u.face)*(u.r+10),u.y+Math.sin(u.face)*(u.r+10));ctx.lineTo(u.x+Math.cos(u.face+.5)*(u.r+1),u.y+Math.sin(u.face+.5)*(u.r+1));ctx.lineTo(u.x+Math.cos(u.face-.5)*(u.r+1),u.y+Math.sin(u.face-.5)*(u.r+1));ctx.fill();
+  ctx.fillStyle='#0b0f1a';ctx.font='bold 17px Cambria,Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(d.name[0],u.x,u.y+1);ctx.textBaseline='alphabetic';
+  if(u.shieldT>0){ctx.strokeStyle='#fff2b0';ctx.lineWidth=3;ctx.globalAlpha=.7;ctx.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3+now;ctx.lineTo(u.x+Math.cos(a)*(u.r+8),u.y+Math.sin(a)*(u.r+8));}ctx.closePath();ctx.stroke();ctx.globalAlpha=1;}
+  if(u.slowT>0){ctx.strokeStyle=CYAN;ctx.lineWidth=2;ctx.beginPath();ctx.arc(u.x,u.y,u.r+4,0,7);ctx.stroke();}
+  if(u.stun>0)stars(u,now);
+  hpBar(u.x,u.y-u.r-16,56,7,u.hp/u.maxhp,barCol(u));
+  ctx.fillStyle='#000a';ctx.fillRect(u.x-40,u.y-u.r-17,14,9);ctx.fillStyle='#fff';ctx.font='bold 9px Segoe UI';ctx.fillText(u.level,u.x-33,u.y-u.r-9.5);
+  ctx.font='11px Segoe UI';ctx.fillStyle=c;ctx.fillText(u.agent&&u.agent!=='DU'?u.agent+' · '+d.name:d.name,u.x,u.y-u.r-21);
+}
+function rrect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function drawHUD(now){
+  // topplinje
+  const m=Math.floor(G.t/60),s=Math.floor(G.t%60);
+  ctx.fillStyle='rgba(9,13,24,.85)';rrect(VW/2-200,6,400,44,10);ctx.fill();ctx.strokeStyle=GOLD+'55';ctx.stroke();
+  ctx.textAlign='center';ctx.font='bold 22px Cambria,Georgia';ctx.fillStyle=GOLD;ctx.fillText(G.kills[0],VW/2-120,36);ctx.fillStyle=CYAN;ctx.fillText(G.kills[1],VW/2+120,36);
+  ctx.font='11px Segoe UI';ctx.fillStyle=GOLD;ctx.fillText('SOLGARDEN',VW/2-120,47);ctx.fillStyle=CYAN;ctx.fillText('KYANSPIRA',VW/2+120,47);
+  ctx.fillStyle='#fff';ctx.font='bold 18px Segoe UI';ctx.fillText(String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'),VW/2,32);
+  ctx.font='11px Segoe UI';ctx.fillStyle=G.speed>1?'#ffd56b':'#aab3c5';ctx.fillText((G.paused?'PAUSE · ':'')+G.speed+'× · '+({match:'KAMP',train:'TRENING',sim:'SIMULERING'})[G.mode],VW/2,46);
+  // serie
+  ctx.textAlign='left';ctx.font='12px Segoe UI';ctx.fillStyle='#aab3c5';
+  ctx.fillText('Serie: '+SERIES.games+' kamper · Gull '+SERIES.wins[0]+' – Kyan '+SERIES.wins[1]+(SERIES.pg?' · Du: '+SERIES.pw+'/'+SERIES.pg+' seire':''),12,20);
+  // feed
+  const pn=performance.now();ctx.textAlign='right';ctx.font='bold 13px Segoe UI';let fy=24;
+  for(const f of feed){const age=(pn-f.time)/1000;if(age>7)continue;ctx.globalAlpha=Math.min(1,(7-age));ctx.fillStyle=f.col;ctx.fillText(f.t,VW-(G.mode!=='match'&&!document.getElementById('train').classList.contains('hidden')?280:14),fy);fy+=18;}ctx.globalAlpha=1;
+  drawMinimap();
+  if(G.player)drawPlayerBar(now);
+  if(keys.Tab)drawScoreboard();
+  if(G.over){ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(0,VH/2-60,VW,120);ctx.textAlign='center';ctx.font='bold 52px Cambria,Georgia';ctx.fillStyle=TEAMS[G.winner].col;ctx.fillText(TEAMS[G.winner].name.toUpperCase()+' VANT',VW/2,VH/2+10);ctx.font='15px Segoe UI';ctx.fillStyle='#fff';ctx.fillText(G.opts.restart?'Ny kamp starter straks …':'Trykk Esc for meny',VW/2,VH/2+42);}
+  if(G.paused&&!G.over){ctx.textAlign='center';ctx.font='bold 40px Cambria,Georgia';ctx.fillStyle='#fff';ctx.fillText('PAUSE',VW/2,VH/2);}
+}
+function drawMinimap(){
+  const r=mmRect(),k=r.s/MAP;
+  ctx.fillStyle='#000';ctx.fillRect(r.x-3,r.y-3,r.s+6,r.s+6);ctx.drawImage(mapCv,r.x,r.y,r.s,r.s);ctx.strokeStyle=GOLD+'88';ctx.lineWidth=1;ctx.strokeRect(r.x-3,r.y-3,r.s+6,r.s+6);
+  for(const u of G.units){if(!u.alive||(u.kind==='hero'&&u.respawn>0))continue;const x=r.x+u.x*k,y=r.y+u.y*k;ctx.fillStyle=TEAMS[u.team].col;
+    if(u.kind==='creep')ctx.fillRect(x-1,y-1,2.5,2.5);else if(u.kind==='tower'){ctx.fillRect(x-3,y-3,6,6);}else if(u.kind==='core'){ctx.fillRect(x-5,y-5,10,10);}
+    else if(u.kind==='hero'){ctx.beginPath();ctx.arc(x,y,u.isPlayer?5:4,0,7);ctx.fill();ctx.strokeStyle=u.isPlayer?'#fff':'#000';ctx.lineWidth=1.5;ctx.stroke();}}
+  const a=s2w(0,0),b=s2w(VW,VH);ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.strokeRect(r.x+a.x*k,r.y+a.y*k,(b.x-a.x)*k,(b.y-a.y)*k);
+}
+function drawPlayerBar(now){
+  const h=G.player,W=560,x0=VW/2-W/2+60,y0=VH-100;
+  ctx.fillStyle='rgba(9,13,24,.9)';rrect(x0-130,y0-10,W+190,104,14);ctx.fill();ctx.strokeStyle=GOLD+'66';ctx.lineWidth=1;ctx.stroke();
+  // portrett
+  const px=x0-80,py=y0+38;const g=ctx.createRadialGradient(px-8,py-8,3,px,py,34);g.addColorStop(0,'#fff');g.addColorStop(.4,h.def.col);g.addColorStop(1,'#111');ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,34,0,7);ctx.fill();ctx.strokeStyle=TEAMS[h.team].col;ctx.lineWidth=3;ctx.stroke();
+  ctx.fillStyle='#0b0f1a';ctx.font='bold 28px Cambria,Georgia';ctx.textAlign='center';ctx.fillText(h.def.name[0],px,py+10);
+  ctx.fillStyle=GOLD;ctx.beginPath();ctx.arc(px+26,py+26,12,0,7);ctx.fill();ctx.fillStyle='#1a1205';ctx.font='bold 12px Segoe UI';ctx.fillText(h.level,px+26,py+30);
+  // xp-ring
+  ctx.strokeStyle=CYAN;ctx.lineWidth=3;ctx.beginPath();ctx.arc(px,py,38,-Math.PI/2,-Math.PI/2+Math.PI*2*(h.level>=18?1:h.xp/xpNeed(h.level)));ctx.stroke();
+  // evner
+  for(let i=0;i<4;i++){const ab=h.def.ab[i],x=x0+i*66,y=y0;const locked=i===3&&h.level<ultLvl(h);
+    ctx.fillStyle=locked?'#11151f':'#1a2236';rrect(x,y,58,58,8);ctx.fill();ctx.strokeStyle=h.cds[i]>0||locked?'#ffffff22':GOLD;ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle=h.def.col;ctx.globalAlpha=locked?.2:.85;ctx.beginPath();ctx.arc(x+29,y+27,15,0,7);ctx.fill();ctx.globalAlpha=1;
+    ctx.fillStyle='#0b0f1a';ctx.font='bold 13px Segoe UI';ctx.fillText(ab.n[0],x+29,y+32);
+    if(h.cds[i]>0){const f=Math.min(1,h.cds[i]/abCd(h,i));ctx.fillStyle='rgba(0,0,0,.65)';ctx.beginPath();ctx.moveTo(x+29,y+29);ctx.arc(x+29,y+29,40,-Math.PI/2,-Math.PI/2+Math.PI*2*f);ctx.closePath();ctx.save();rrect(x,y,58,58,8);ctx.clip();ctx.fill();ctx.restore();ctx.fillStyle='#fff';ctx.font='bold 18px Segoe UI';ctx.fillText(Math.ceil(h.cds[i]),x+29,y+36);}
+    ctx.fillStyle='#000c';ctx.fillRect(x+2,y+2,16,15);ctx.fillStyle='#fff';ctx.font='bold 11px Segoe UI';ctx.fillText('QWER'[i],x+10,y+13);
+    ctx.fillStyle='#aab3c5';ctx.font='10px Segoe UI';ctx.fillText(locked?'Nivå '+ultLvl(h):ab.n,x+29,y+70);
+    if((i===3&&hasIt(h,'nscep'))||(i===0&&hasIt(h,'nshard'))){ctx.fillStyle=i===3?GOLD:CYAN;ctx.beginPath();ctx.arc(x+50,y+8,5,0,7);ctx.fill();}}
+  // liv
+  const bx=x0,by=y0+84,bw=260;
+  // items
+  for(let i=0;i<6;i++){const x=x0+272+(i%3)*44,y=y0+(i<3?0:44);ctx.fillStyle='#121829';rrect(x,y,40,40,6);ctx.fill();ctx.strokeStyle='#ffffff22';ctx.stroke();const it=h.items[i];if(it){const I=ITEMS[it];ctx.fillStyle=I.col||GOLD;ctx.font='bold 11px Segoe UI';ctx.fillText(I.uniq?I.n.split(' ')[1].slice(0,6):I.n.split(/[- ]/)[0].slice(0,6),x+20,y+24);}}
+  // stats
+  const sx=x0+412;ctx.textAlign='left';ctx.font='12px Segoe UI';ctx.fillStyle='#efe6cf';
+  ctx.fillText('Skade '+Math.round(h.dmg),sx,y0+10);ctx.fillText('Rustning '+h.armor.toFixed(1),sx,y0+26);ctx.fillText('Fart '+Math.round(h.speed),sx,y0+42);
+  ctx.fillText('K/D '+h.kills+'/'+h.deaths+' · CS '+h.cs,sx,y0+58);
+  ctx.fillStyle=GOLD;ctx.font='bold 16px Segoe UI';ctx.fillText('◆ '+Math.floor(h.gold),sx,y0+80);
+  ctx.textAlign='center';
+  hpBar(bx+bw/2-4,by-6,bw,12,h.hp/h.maxhp,'#3fcf5e');ctx.fillStyle='#fff';ctx.font='bold 10px Segoe UI';ctx.fillText(Math.ceil(h.hp)+' / '+Math.round(h.maxhp),bx+bw/2-4,by+4);
+  if(h.respawn>0){ctx.font='bold 30px Cambria,Georgia';ctx.fillStyle='#ff7070';ctx.fillText('Gjenoppstår om '+Math.ceil(h.respawn)+' s',VW/2,VH/2-60);}
+  if(dist(h,FOUNT[h.team])<600&&h.respawn<=0){ctx.font='12px Segoe UI';ctx.fillStyle=GOLD;ctx.fillText('Trykk B for butikk',VW/2,y0-20);}
+}
+function drawScoreboard(){
+  const W=620,x=VW/2-W/2,y=80;ctx.fillStyle='rgba(9,13,24,.94)';rrect(x,y,W,330,12);ctx.fill();ctx.strokeStyle=GOLD+'88';ctx.stroke();
+  ctx.textAlign='left';let yy=y+28;
+  for(const t of [0,1]){ctx.fillStyle=TEAMS[t].col;ctx.font='bold 15px Cambria,Georgia';ctx.fillText(TEAMS[t].name+'  ('+G.kills[t]+')',x+20,yy);yy+=20;ctx.font='13px Segoe UI';
+    for(const h of G.units.filter(u=>u.kind==='hero'&&u.team===t)){ctx.fillStyle=h.isPlayer?'#fff':'#c9cfdb';ctx.fillText((h.isPlayer?'► DU · ':(h.agent?h.agent+' · ':''))+h.def.name,x+30,yy);ctx.fillText('Nv '+h.level,x+260,yy);ctx.fillText(h.kills+' / '+h.deaths,x+300,yy);ctx.fillText('CS '+h.cs,x+370,yy);ctx.fillText('◆ '+Math.floor(h.gold),x+440,yy);ctx.fillText(h.items.length+' ting',x+530,yy);yy+=19;}
+    yy+=14;}
+}
+
+// ===================== INPUT =====================
+const keys={};
+function wm(){const w=s2w(mouse.x,mouse.y);mouse.wx=w.x;mouse.wy=w.y;}
+cv.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;wm();if(mouse.drag)mmJump(e);});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+function inMM(e){const r=mmRect();return e.clientX>=r.x&&e.clientX<=r.x+r.s&&e.clientY>=r.y&&e.clientY<=r.y+r.s;}
+function mmJump(e){const r=mmRect();cam.x=(e.clientX-r.x)/r.s*MAP;cam.y=(e.clientY-r.y)/r.s*MAP;cam.lock=false;cam.follow=-1;}
+cv.addEventListener('mousedown',e=>{
+  if(!G)return;
+  if(inMM(e)){if(e.button===0){mouse.drag=true;mmJump(e);}else if(e.button===2&&G.player){const r=mmRect();G.player.order={type:'move',x:(e.clientX-r.x)/r.s*MAP,y:(e.clientY-r.y)/r.s*MAP};}return;}
+  if(e.button===2&&G.player&&G.player.respawn<=0){wm();
+    let t=null,bd=1e9;for(const u of G.units){if(!targetable(u,G.player.team)&&!(u.kind==='dummy'))continue;if(u.team===G.player.team&&u.kind!=='dummy')continue;const d=Math.hypot(u.x-mouse.wx,u.y-mouse.wy);if(d<u.r+14&&d<bd){bd=d;t=u;}}
+    G.player.order=t?{type:'attack',t}:{type:'move',x:mouse.wx,y:mouse.wy};
+    if(!t)ring(mouse.wx,mouse.wy,18,'#62e07a');}
+});
+addEventListener('mouseup',()=>mouse.drag=false);
+cv.addEventListener('wheel',e=>{cam.z=clamp(cam.z*(e.deltaY>0?.9:1.1),.3,1.6);e.preventDefault();},{passive:false});
+const SPEEDS=[1,2,4,8,16,32,64];
+function setSpeed(s){if(!G)return;G.speed=s;syncTrainUI();}
+addEventListener('keydown',e=>{
+  const k=e.key;
+  if(k==='Tab'){e.preventDefault();keys.Tab=true;return;}
+  if(!G||!document.getElementById('menu').classList.contains('hidden')){if(k==='Enter')startGame();return;}
+  keys[k.toLowerCase()]=true;
+  if(k==='Escape'){if(!document.getElementById('shop').classList.contains('hidden')){toggleShop(false);return;}showMenu();return;}
+  const lk=k.toLowerCase();
+  const qi='qwer'.indexOf(lk);
+  if(qi>=0&&G.player&&!(G.opts.auto&&G.mode==='train')){wm();castAb(G.player,qi,mouse.wx,mouse.wy);return;}
+  if(lk==='s'&&G.player){G.player.order=null;}
+  if(lk==='b')toggleShop();
+  if(lk==='t'&&G.mode!=='match')document.getElementById('train').classList.toggle('hidden');
+  if(lk==='p')G.paused=!G.paused;
+  if(k===' '){cam.lock=true;cam.follow=0;e.preventDefault();}
+  if(lk==='y')cam.lock=!cam.lock;
+  if(lk==='f'){const hs=G.units.filter(u=>u.kind==='hero');cam.follow=(cam.follow+1)%hs.length;cam.lock=true;cam.followUnit=hs[cam.follow];}
+  if(k==='+'||k==='='){const i=SPEEDS.indexOf(G.speed);setSpeed(SPEEDS[Math.min(SPEEDS.length-1,i+1)]);}
+  if(k==='-'||k==='_'){const i=SPEEDS.indexOf(G.speed);setSpeed(SPEEDS[Math.max(0,i-1)]);}
+  if(G.mode==='match'&&G.speed>1)G.speed=1;
+});
+addEventListener('keyup',e=>{if(e.key==='Tab')keys.Tab=false;keys[e.key.toLowerCase()]=false;});
+function updateCamera(rt){
+  if(!G)return;
+  let f=null;
+  if(cam.lock){if(cam.followUnit&&cam.follow>=0&&cam.followUnit!==G.player&&G.units.includes(cam.followUnit))f=cam.followUnit;else if(G.player)f=G.player;}
+  if(f&&f.respawn<=0){cam.x+=(f.x-cam.x)*Math.min(1,rt*8);cam.y+=(f.y-cam.y)*Math.min(1,rt*8);}
+  const sp=900/cam.z*rt;
+  if(keys.arrowleft)cam.x-=sp,cam.lock=false;if(keys.arrowright)cam.x+=sp,cam.lock=false;if(keys.arrowup)cam.y-=sp,cam.lock=false;if(keys.arrowdown)cam.y+=sp,cam.lock=false;
+  if(!G.player){if(keys.a)cam.x-=sp,cam.lock=false;if(keys.d)cam.x+=sp,cam.lock=false;if(keys.w)cam.y-=sp,cam.lock=false;if(keys.s)cam.y+=sp,cam.lock=false;}
+  if(!cam.lock&&document.hasFocus()&&mouse.x>0){const e=14;if(mouse.x<e)cam.x-=sp;if(mouse.x>VW-e)cam.x+=sp;if(mouse.y<e)cam.y-=sp;if(mouse.y>VH-e)cam.y+=sp;}
+  {const hx=VW/2/cam.z,hy=VH/2/cam.z;cam.x=hx*2>=MAP?MAP/2:clamp(cam.x,hx,MAP-hx);cam.y=hy*2>=MAP?MAP/2:clamp(cam.y,hy,MAP-hy);}
+}
+
+// ===================== MENY / PANEL / BUTIKK =====================
+const MODES=[{k:'match',n:'Kamp mot bots',d:'Vanlig 5 mot 5. Ødelegg fiendens kjerne.'},{k:'train',n:'Trening (uendelig)',d:'Treningspanel: gull, ingen nedkjøling, dukke, hurtigspoling, autostart.'},{k:'sim',n:'AI-liga (bot mot bot)',d:'De 10 AI-ene (ZynoXiouS.ai, TENNETH.ai …) spiller mot hverandre, får Elo og lærer. ⚡ Turbo-trening for full fart.'}];
+function buildMenu(){
+  const ml=document.getElementById('menuLeague');if(ml)ml.innerHTML=leagueHTML(5)+'<div style="color:#aab3c5;margin-top:4px">Velg «Simulering bot mot bot» og trykk ⚡ Turbo-trening for å trene dem.</div>';
+  const hc=document.getElementById('heroes');hc.innerHTML='';
+  for(const k in HEROES){const d=HEROES[k];const el=document.createElement('div');el.className='card'+(SEL.hero===k?' sel':'');el.innerHTML='<b><span class="dot" style="background:'+d.col+'"></span>'+d.name+'</b><small style="color:'+d.col+'">'+d.title+'</small><small>'+d.desc+'</small><small style="color:#7FD3FF">'+d.ab.map((a,i)=>'QWER'[i]+' '+a.n).join(' · ')+'</small>';el.onclick=()=>{SEL.hero=k;buildMenu();};hc.appendChild(el);}
+  const mc=document.getElementById('modes');mc.innerHTML='';
+  for(const m of MODES){const el=document.createElement('div');el.className='card'+(SEL.mode===m.k?' sel':'');el.innerHTML='<b>'+m.n+'</b><small>'+m.d+'</small>';el.onclick=()=>{SEL.mode=m.k;buildMenu();};mc.appendChild(el);}
+  document.getElementById('series').textContent=SERIES.games?('Lagret serie: '+SERIES.games+' kamper · Solgarden '+SERIES.wins[0]+' – Kyanspira '+SERIES.wins[1]+' · snittlengde '+Math.round(SERIES.time/SERIES.games/60)+' min'):'';
+}
+function showMenu(){TURBO=false;buildMenu();document.getElementById('menu').classList.remove('hidden');if(G)G.paused=true;}
+function startGame(){SEL.team=+document.getElementById('team').value;SEL.lane=document.getElementById('lane').value;SEL.diff=+document.getElementById('diff').value;document.getElementById('menu').classList.add('hidden');toggleShop(false);newGame();}
+document.getElementById('start').onclick=startGame;
+function syncTrainUI(){if(!G)return;const o=G.opts;const m={o_gold:'gold',o_cd:'cd',o_god:'god',o_struct:'struct',o_creeps:'creeps',o_ebots:'ebots',o_auto:'auto',o_restart:'restart'};for(const id in m)document.getElementById(id).checked=!!o[m[id]];document.getElementById('spd').textContent=G.speed+'×';
+  const hideP=G.mode==='sim';for(const id of ['o_gold','o_cd','o_god','o_auto','b_lvl','b_dummy','b_cd'])document.getElementById(id).closest(id.startsWith('o_')?'label':'button').style.display=hideP?'none':'';}
+for(const id of ['o_gold','o_cd','o_god','o_struct','o_creeps','o_ebots','o_auto','o_restart']){document.getElementById(id).onchange=e=>{G.opts[id.slice(2)]=e.target.checked;};}
+document.querySelectorAll('#train [data-s]').forEach(b=>b.onclick=()=>setSpeed(+b.dataset.s));
+document.getElementById('b_lvl').onclick=()=>{if(G&&G.player)gainXp(G.player,xpNeed(G.player.level));};
+document.getElementById('b_cd').onclick=()=>{if(G&&G.player)G.player.cds=[0,0,0,0];};
+document.getElementById('b_wave').onclick=()=>{if(G)spawnWave();};
+document.getElementById('b_pause').onclick=()=>{if(G)G.paused=!G.paused;};
+document.getElementById('b_reset').onclick=()=>{if(G)newGame();};
+document.getElementById('b_turbo').onclick=()=>{if(!G||G.mode!=='sim')return;TURBO=!TURBO;turboN=0;turboT0=performance.now();document.getElementById('b_turbo').textContent=TURBO?'■ Stopp turbo':'⚡ Turbo-trening';};
+document.getElementById('b_lexp').onclick=()=>{const b=new Blob([JSON.stringify(LEAGUE,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='league.json';a.click();};
+document.getElementById('b_limp').onclick=()=>document.getElementById('limp').click();
+document.getElementById('limp').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{const d=JSON.parse(t);if(d.agents&&d.agents.length===10){for(const a of d.agents){a.kills=a.kills||0;a.deaths=a.deaths||0;}LEAGUE=d;saveLeague();}});};
+document.getElementById('b_dummy').onclick=()=>{if(!G||!G.player)return;const p=s2w(VW/2,VH/2-120);const x=mouse.x?mouse.wx:p.x,y=mouse.x?mouse.wy:p.y;G.units.push(unit({kind:'dummy',team:1-G.player.team,x,y,r:30,hp:100000,maxhp:100000,armor:0,log:[],lastHit:0}));};
+function toggleShop(force){
+  const el=document.getElementById('shop');const show=force===undefined?el.classList.contains('hidden'):force;
+  if(!show||!G||!G.player){el.classList.add('hidden');return;}
+  el.classList.remove('hidden');renderShop();
+}
+function canShop(){const h=G.player;return h&&(dist(h,FOUNT[h.team])<600||G.mode==='train');}
+function renderShop(){
+  const h=G.player,el=document.getElementById('items');el.innerHTML='';
+  document.getElementById('shopgold').textContent='◆ '+Math.floor(h.gold);
+  document.getElementById('shopnote').textContent=canShop()?('Du har '+h.items.length+'/6 ting. Klikk for å kjøpe.'+(G.mode==='train'?' (Trening: kjøp hvor som helst)':'')):'Gå til fontenen ved basen din for å handle.';
+  for(const k in ITEMS){const I=ITEMS[k];const own=I.uniq&&hasIt(h,k);const ok=canShop()&&canBuy(h,k);const d=document.createElement('div');d.className='item'+(ok?'':' no');d.innerHTML='<div><b'+(I.col?' style="color:'+I.col+'"':'')+'>'+I.n+(own?' ✓':'')+'</b><br><span>'+I.d+'</span></div><div class="price">'+(own?'Eid':'◆ '+I.cost)+'</div>';d.onclick=()=>{if(!ok||!canBuy(h,k))return;h.gold-=I.cost;h.items.push(k);recalc(h);renderShop();};el.appendChild(d);}
+}
+document.getElementById('shopclose').onclick=()=>toggleShop(false);
+setInterval(()=>{if(G&&!document.getElementById('shop').classList.contains('hidden'))renderShop();
+  if(G){const el=document.getElementById('tstats');const h=G.player;el.innerHTML=(h?'CS: <b>'+h.cs+'</b> · K/D: '+h.kills+'/'+h.deaths+'<br>CS/min: '+(h.cs/Math.max(1,G.t/60)).toFixed(1)+'<br>':'')+'Spilletid: '+Math.floor(G.t/60)+' min<br>Serie: Gull '+SERIES.wins[0]+' – Kyan '+SERIES.wins[1];
+  document.getElementById('leaguebox').style.display=G.mode==='sim'?'':'none';document.getElementById('lstats').innerHTML=leagueHTML(10);}},500);
+
+// ===================== LØKKE =====================
+let last=performance.now(),acc=0;
+let TURBO=false,turboRate=0,turboN=0,turboT0=0;
+function frame(now){
+  const rt=Math.min(.1,(now-last)/1000);last=now;
+  if(TURBO&&G&&G.mode==='sim'&&document.getElementById('menu').classList.contains('hidden')){
+    const t0=performance.now();
+    while(performance.now()-t0<40){if(G.over){newGame();turboN++;}for(let i=0;i<60&&!G.over;i++)step(STEP);}
+    feed=[];texts=[];fxs=[];
+    turboRate=turboN/Math.max(1,(performance.now()-turboT0)/60000);
+    render(rt);ctx.fillStyle='rgba(5,7,13,.78)';ctx.fillRect(0,0,VW,VH);ctx.textAlign='center';ctx.fillStyle=GOLD;ctx.font='bold 34px Cambria,Georgia';ctx.fillText('⚡ TURBO-TRENING',VW/2,VH/2-40);ctx.fillStyle='#efe6cf';ctx.font='16px Segoe UI';ctx.fillText(LEAGUE.matches+' AI-kamper i ligaen · '+turboN+' nå ('+turboRate.toFixed(1)+' kamper/min) · kamptid '+Math.floor(G.t/60)+' min',VW/2,VH/2);ctx.fillStyle='#aab3c5';ctx.fillText('Trykk ⚡ igjen for å se på',VW/2,VH/2+28);
+    requestAnimationFrame(frame);return;
+  }
+  if(G&&!G.paused&&!G.over&&document.getElementById('menu').classList.contains('hidden')){acc+=rt*G.speed;let n=0;const t0=performance.now();while(acc>=STEP&&!G.over){step(STEP);acc-=STEP;n++;if((n&7)===0&&performance.now()-t0>28){acc=0;break;}}}else acc=0;
+  if(G&&G.over){G.overT-=rt;if(G.overT<=0&&G.opts.restart&&G.mode!=='match')newGame();}
+  updateCamera(rt);render(rt);requestAnimationFrame(frame);
+}
+buildMenu();requestAnimationFrame(frame);
+window.__arena={get G(){return G},step,newGame,SEL,startGame,cam};
+</script>
+</body>
+</html>

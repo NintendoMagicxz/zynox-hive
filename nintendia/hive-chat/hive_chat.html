@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZynoX Hive · Chat</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Mulish:wght@400;600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b0620;
+    background:radial-gradient(ellipse at 30% 20%,#4a2a8a 0%,transparent 55%),
+               radial-gradient(ellipse at 75% 70%,#7a3b2e 0%,transparent 50%),
+               radial-gradient(circle at 50% 50%,#1a0f3d 0%,#07031a 80%);}
+  .flower{position:fixed;inset:0;margin:auto;width:min(90vh,90vw);height:min(90vh,90vw);opacity:.35;pointer-events:none}
+  .hint{position:fixed;left:20px;bottom:18px;color:#cbbff0;font:13px 'Mulish',sans-serif;opacity:.7}
+</style>
+</head>
+<body>
+<svg class="flower" viewBox="-100 -100 200 200" fill="none" stroke="#e8b84a" stroke-width=".5">
+  <circle r="30"/><circle cx="30" r="30"/><circle cx="-30" r="30"/>
+  <circle cx="15" cy="26" r="30"/><circle cx="-15" cy="26" r="30"/>
+  <circle cx="15" cy="-26" r="30"/><circle cx="-15" cy="-26" r="30"/><circle r="90"/>
+</svg>
+<div class="hint">Ctrl+Shift+K åpner chatten · dra i tittelen for å flytte</div>
+<script src="hive_chat.js"></script>
+</body>
+</html>

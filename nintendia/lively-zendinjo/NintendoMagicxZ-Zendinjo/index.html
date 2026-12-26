@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NintendoMagicxZ – Zendinjo</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#010306}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+/* NintendoMagicxZ – Zendinjo · Lively Wallpaper (web)
+   Oppgraderte drager (Gullungen, Akkani, ZynoXiouS) flyr gjennom en Cerebro-matrise:
+   datastrøm av Akkani-tegn, 3D-rutenett, hologram-hjerne med nevrale noder og pulser. */
+const CFG={speed:1,fps:30,matrix:.7,nodes:90,dragons:3,grid:true,clock:true};
+function livelyPropertyListener(n,v){
+  if(n==='speed')CFG.speed=v/10;
+  else if(n==='fps')CFG.fps=v;
+  else if(n==='matrix'){CFG.matrix=v/100;initRain();}
+  else if(n==='nodes'){CFG.nodes=v;initBrain();}
+  else if(n==='dragons'){CFG.dragons=v;initDragons();}
+  else if(n==='grid')CFG.grid=v;
+  else if(n==='clock')CFG.clock=v;
+}
+
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let W,H,DPR,cx,cy,S;
+const rain=document.createElement('canvas'),rx=rain.getContext('2d');
+function resize(){
+  DPR=Math.min(window.devicePixelRatio||1,1.5);
+  W=cv.width=Math.floor(innerWidth*DPR);H=cv.height=Math.floor(innerHeight*DPR);
+  cx=W/2;cy=H*0.46;S=Math.min(W,H);
+  rain.width=Math.ceil(W/2);rain.height=Math.ceil(H/2);
+  rx.fillStyle='#010306';rx.fillRect(0,0,rain.width,rain.height);
+  initRain();
+}
+addEventListener('resize',resize);
+
+/* ---------- 3D-projeksjon ---------- */
+let camYaw=0;
+function proj(x,y,z){ // verdensrom: enhet ~ S/2
+  const c=Math.cos(camYaw),s=Math.sin(camYaw);
+  const X=x*c-z*s,Z=x*s+z*c;
+  const d=2.6,f=Math.min(1.45,d/(d+Z));
+  return {x:cx+X*f*S*0.42,y:cy+y*f*S*0.42,s:f,z:Z};
+}
+
+/* ---------- Matrise-regn (Akkani-tegn, hex og Ω) ---------- */
+const GL='ΩΣΨΔΛΞΦ∞⟁⟐⌬⏃⏚⍜ᚨᚱᛟᛉ0123456789ABCDEFアカサタナハマヤラワZNX'.split('');
+let drops=[],FS=14;
+function initRain(){
+  FS=Math.max(10,Math.round(rain.height/52));
+  const cols=Math.floor(rain.width/FS);drops=[];
+  for(let i=0;i<cols;i++)if(Math.random()<CFG.matrix)drops.push({x:i*FS,y:Math.random()*rain.height,v:.4+Math.random()*1.2,g:Math.random()<.12});
+}
+function stepRain(dt){
+  rx.fillStyle='rgba(1,3,6,0.12)';rx.fillRect(0,0,rain.width,rain.height);
+  rx.font=FS+'px monospace';rx.textAlign='left';
+  for(const d of drops){
+    const ch=GL[(Math.random()*GL.length)|0];
+    rx.fillStyle=d.g?'rgba(255,214,110,.95)':'rgba(150,255,235,.9)';
+    rx.fillText(ch,d.x,d.y);
+    rx.fillStyle=d.g?'rgba(200,140,40,.5)':'rgba(0,200,170,.45)';
+    rx.fillText(GL[(Math.random()*GL.length)|0],d.x,d.y-FS);
+    d.y+=d.v*FS*dt*14*CFG.speed;
+    if(d.y>rain.height+FS*2){d.y=-FS*Math.random()*10;d.v=.4+Math.random()*1.2;}
+  }
+}
+
+/* ---------- Cerebro-hjerne: nevrale noder på en pulserende kule ---------- */
+let nodes=[],links=[],pulses=[];
+function initBrain(){
+  nodes=[];links=[];pulses=[];
+  const n=CFG.nodes;
+  for(let i=0;i<n;i++){
+    const y=1-2*(i+.5)/n,r=Math.sqrt(1-y*y),a=i*2.39996;
+    // to hjernehalvdeler: litt flatet og delt på midten
+    let x=Math.cos(a)*r,z=Math.sin(a)*r;x+=Math.sign(x)*.08;
+    nodes.push({x:x*.55,y:y*.42,z:z*.5,ph:Math.random()*6.28});
+  }
+  for(let i=0;i<n;i++){
+    const d=[];for(let j=0;j<n;j++)if(j!==i){const a=nodes[i],b=nodes[j];d.push([(a.x-b.x)**2+(a.y-b.y)**2+(a.z-b.z)**2,j]);}
+    d.sort((p,q)=>p[0]-q[0]);for(let k=0;k<3&&k<d.length;k++)if(i<d[k][1])links.push([i,d[k][1]]);
+  }
+}
+function drawBrain(t){
+  const P=nodes.map(n=>proj(n.x,n.y-0.05,n.z));
+  // ytre hologramringer
+  ctx.lineWidth=1.2*DPR;
+  for(let k=0;k<3;k++){
+    ctx.strokeStyle=`rgba(0,255,220,${.12+.06*Math.sin(t*1.3+k)})`;
+    ctx.beginPath();
+    for(let i=0;i<=64;i++){const a=i/64*6.283,r=.78+k*.12;
+      const p=proj(Math.cos(a)*r,Math.sin(t*.4+k)*.08+(k-1)*.02,Math.sin(a)*r*.35);
+      i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y);}
+    ctx.stroke();
+  }
+  ctx.lineWidth=1*DPR;
+  for(const [a,b] of links){
+    const pa=P[a],pb=P[b],al=.10+.25*Math.min(pa.s,pb.s)*.8;
+    ctx.strokeStyle=`rgba(80,220,255,${al})`;ctx.beginPath();ctx.moveTo(pa.x,pa.y);ctx.lineTo(pb.x,pb.y);ctx.stroke();
+  }
+  if(links.length&&Math.random()<.5*CFG.speed)pulses.push({l:links[(Math.random()*links.length)|0],u:0,g:Math.random()<.3});
+  ctx.globalCompositeOperation='lighter';
+  for(let i=pulses.length-1;i>=0;i--){
+    const p=pulses[i];p.u+=.04*CFG.speed;if(p.u>1){pulses.splice(i,1);continue;}
+    const a=P[p.l[0]],b=P[p.l[1]],x=a.x+(b.x-a.x)*p.u,y=a.y+(b.y-a.y)*p.u;
+    glow(x,y,5*DPR,p.g?'255,210,90':'120,255,240',.9);
+  }
+  for(let i=0;i<P.length;i++){const p=P[i],b=.5+.5*Math.sin(t*2+nodes[i].ph);
+    glow(p.x,p.y,(2+2.5*b)*p.s*DPR,'150,240,255',.5+.4*b);}
+  // kjerne
+  const c=proj(0,-.05,0),pr=.55+.45*Math.sin(t*1.7);
+  glow(c.x,c.y,S*.06*(1+pr*.2),'0,255,210',.35);
+  glow(c.x,c.y,S*.025,'255,230,150',.6);
+  ctx.globalCompositeOperation='source-over';
+}
+function glow(x,y,r,rgb,a){
+  const g=ctx.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,`rgba(${rgb},${a})`);g.addColorStop(1,`rgba(${rgb},0)`);
+  ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);
+}
+
+/* ---------- Cerebro-gulv: 3D-rutenett som ruller ---------- */
+function drawGrid(t){
+  const y=.95,off=(t*.25*CFG.speed)%.25;
+  ctx.lineWidth=1*DPR;
+  for(let i=0;i<=24;i++){ // dybdelinjer
+    const z=-2+i*.25-off;const a=proj(-4,y,z),b=proj(4,y,z);
+    if(a.s<=0)continue;
+    ctx.strokeStyle=`rgba(0,220,200,${Math.max(0,.35-(z+2)*.06)})`;
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+  }
+  for(let i=-16;i<=16;i++){
+    const a=proj(i*.25,y,-2),b=proj(i*.25,y,4);
+    ctx.strokeStyle='rgba(0,200,255,.14)';ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+  }
+  // skanne-ring
+  const r=((t*.5*CFG.speed)%1)*2.4;
+  ctx.strokeStyle=`rgba(255,210,100,${.5*(1-r/2.4)})`;ctx.lineWidth=2*DPR;ctx.beginPath();
+  for(let i=0;i<=72;i++){const a=i/72*6.283,p=proj(Math.cos(a)*r,y,Math.sin(a)*r);i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y);}
+  ctx.stroke();
+}
+
+/* ---------- Drager ---------- */
+const TYPES=[
+  {name:'Gullungen', body:'255,196,60', belly:'255,240,170', glowc:'255,200,80', crys:'60,255,230', len:26,size:.03,horn:'255,250,200'},
+  {name:'Akkani',    body:'150,70,255', belly:'255,200,90',  glowc:'190,110,255',crys:'255,210,90',len:40,size:.042,horn:'255,215,110'},
+  {name:'ZynoXiouS', body:'0,240,220',  belly:'200,255,250', glowc:'0,255,220', crys:'255,255,255',len:34,size:.034, horn:'210,255,255'},
+];
+let dragons=[];
+function initDragons(){
+  dragons=[];
+  for(let i=0;i<CFG.dragons;i++){
+    const T=TYPES[i%3];
+    dragons.push({T,i,ph:i*2.1+Math.random(),dir:i%3===2?-1:1,rad:1.05+(i%3)*.25+Math.floor(i/3)*.35,
+      hist:[],flap:Math.random()*6});
+  }
+}
+function dragonPos(d,t){
+  const a=t*.32*d.dir*CFG.speed+d.ph;
+  return {x:Math.cos(a)*d.rad,y:-.05+Math.sin(a*2.1+d.i)*.32+Math.sin(a*.7)*.12,z:Math.sin(a)*d.rad*.6};
+}
+function stepDragon(d,t){
+  d.hist.length=0;
+  for(let i=0;i<d.T.len*2;i++)d.hist.push(dragonPos(d,t-i*.022/CFG.speed));
+  d.flap+=.22*CFG.speed;
+}
+function drawDragon(d,t){
+  const T=d.T,h=d.hist;if(h.length<6)return;
+  const pts=[];for(let i=0;i<h.length;i+=2)pts.push(proj(h[i].x,h[i].y,h[i].z));
+  const sz=S*T.size,N=pts.length;
+  ctx.globalCompositeOperation='lighter';
+  // spor av lys
+  for(let i=N-1;i>0;i-=2)glow(pts[i].x,pts[i].y,sz*pts[i].s*1.3,T.glowc,.05);
+  ctx.globalCompositeOperation='source-over';
+  // vinger festet ved segment ~ 22 %
+  const wi=Math.max(2,Math.floor(N*.22)),w0=pts[wi],w1=pts[wi-1];
+  const ang=Math.atan2(w0.y-w1.y,w0.x-w1.x),fl=Math.sin(d.flap);
+  for(const side of[-1,1]){
+    const span=sz*w0.s*(3.2+fl*.9),lift=sz*w0.s*(1.8*fl*side);
+    const nx=-Math.sin(ang)*side,ny=Math.cos(ang)*side;
+    const tipx=w0.x+nx*span-Math.cos(ang)*span*.45,tipy=w0.y+ny*span-Math.sin(ang)*span*.45+lift*.3;
+    const g=ctx.createLinearGradient(w0.x,w0.y,tipx,tipy);
+    g.addColorStop(0,`rgba(${T.body},.85)`);g.addColorStop(1,`rgba(${T.crys},.25)`);
+    ctx.fillStyle=g;ctx.strokeStyle=`rgba(${T.horn},.8)`;ctx.lineWidth=1.2*DPR;
+    ctx.beginPath();ctx.moveTo(w0.x,w0.y);
+    ctx.quadraticCurveTo(w0.x+nx*span*.6,w0.y+ny*span*.6-sz*w0.s,tipx,tipy);
+    const bx=pts[wi+3]||pts[N-1];
+    ctx.quadraticCurveTo((tipx+bx.x)/2,(tipy+bx.y)/2+sz*.4*w0.s,bx.x,bx.y);
+    ctx.closePath();ctx.fill();ctx.stroke();
+    // vingeribber
+    ctx.strokeStyle=`rgba(${T.horn},.35)`;
+    for(let k=1;k<4;k++){ctx.beginPath();ctx.moveTo(w0.x,w0.y);
+      ctx.lineTo(tipx+(bx.x-tipx)*k/4,tipy+(bx.y-tipy)*k/4);ctx.stroke();}
+  }
+  // kropp: fra hale til hode
+  for(let i=N-1;i>=0;i--){
+    const p=pts[i],u=i/(N-1);
+    const r=sz*p.s*(i<3?1.05:(.25+.85*Math.sin(Math.min(1,(1-u)*1.25)*Math.PI*.5)*(1-u*.55)));
+    const g=ctx.createRadialGradient(p.x-r*.3,p.y-r*.35,r*.1,p.x,p.y,r);
+    g.addColorStop(0,`rgba(${T.belly},1)`);g.addColorStop(.55,`rgba(${T.body},1)`);g.addColorStop(1,`rgba(${T.body},.15)`);
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,r,0,6.283);ctx.fill();
+    // ryggkrystaller
+    if(i%3===0&&i>2&&i<N-3){
+      const q=pts[i-1],a=Math.atan2(p.y-q.y,p.x-q.x)+Math.PI/2;
+      ctx.fillStyle=`rgba(${T.crys},.9)`;ctx.beginPath();
+      ctx.moveTo(p.x+Math.cos(a)*r*.5-Math.sin(a)*r*.3,p.y+Math.sin(a)*r*.5+Math.cos(a)*r*.3);
+      ctx.lineTo(p.x+Math.cos(a)*r*1.5,p.y+Math.sin(a)*r*1.5);
+      ctx.lineTo(p.x+Math.cos(a)*r*.5+Math.sin(a)*r*.3,p.y+Math.sin(a)*r*.5-Math.cos(a)*r*.3);
+      ctx.fill();
+    }
+  }
+  // halespiss
+  const tl=pts[N-1],tl2=pts[N-2];const ta=Math.atan2(tl.y-tl2.y,tl.x-tl2.x),tr=sz*tl.s;
+  ctx.fillStyle=`rgba(${T.crys},.9)`;ctx.beginPath();
+  ctx.moveTo(tl.x+Math.cos(ta)*tr*1.6,tl.y+Math.sin(ta)*tr*1.6);
+  ctx.lineTo(tl.x+Math.cos(ta+2.2)*tr*.7,tl.y+Math.sin(ta+2.2)*tr*.7);
+  ctx.lineTo(tl.x+Math.cos(ta-2.2)*tr*.7,tl.y+Math.sin(ta-2.2)*tr*.7);ctx.fill();
+  // hode
+  const hd=pts[0],nk=pts[2],ha=Math.atan2(hd.y-nk.y,hd.x-nk.x),hr=sz*hd.s*1.15;
+  const ca=Math.cos(ha),sa=Math.sin(ha);
+  const L=(a,b)=>[hd.x+ca*a-sa*b,hd.y+sa*a+ca*b];
+  // horn
+  ctx.fillStyle=`rgba(${T.horn},1)`;
+  for(const s of[-1,1]){const p1=L(-hr*.2,s*hr*.5),p2=L(-hr*1.6,s*hr*1.3),p3=L(-hr*.6,s*hr*.2);
+    ctx.beginPath();ctx.moveTo(...p1);ctx.lineTo(...p2);ctx.lineTo(...p3);ctx.fill();}
+  // snute
+  const g=ctx.createRadialGradient(hd.x,hd.y,hr*.1,hd.x,hd.y,hr*1.4);
+  g.addColorStop(0,`rgba(${T.belly},1)`);g.addColorStop(1,`rgba(${T.body},1)`);
+  ctx.fillStyle=g;ctx.beginPath();
+  const s1=L(hr*1.6,0),s2=L(hr*.2,hr*.75),s3=L(-hr*.6,0),s4=L(hr*.2,-hr*.75);
+  ctx.moveTo(...s1);ctx.quadraticCurveTo(...L(hr*.9,hr*.6),...s2);ctx.quadraticCurveTo(...L(-hr*.6,hr*.6),...s3);
+  ctx.quadraticCurveTo(...L(-hr*.6,-hr*.6),...s4);ctx.quadraticCurveTo(...L(hr*.9,-hr*.6),...s1);ctx.fill();
+  // øyne
+  ctx.globalCompositeOperation='lighter';
+  for(const s of[-1,1]){const e=L(hr*.35,s*hr*.38);glow(e[0],e[1],hr*.55,T.crys,.9);}
+  // pust av energi
+  if(Math.sin(t*.9+d.ph*3)>.6){const m=L(hr*2.2,0);
+    for(let k=1;k<6;k++){const q=L(hr*(1.6+k*.9),Math.sin(t*20+k)*hr*.3);glow(q[0],q[1],hr*(.5+k*.25),T.glowc,.35/k*2);}}
+  ctx.globalCompositeOperation='source-over';
+}
+
+/* ---------- HUD ---------- */
+function drawHUD(t){
+  if(!CFG.clock)return;
+  const d=new Date(),hh=String(d.getHours()).padStart(2,'0'),mm=String(d.getMinutes()).padStart(2,'0');
+  ctx.textAlign='center';
+  ctx.font=`600 ${Math.round(S*.022)}px Consolas,monospace`;
+  ctx.fillStyle='rgba(255,215,110,.85)';ctx.shadowColor='rgba(255,190,60,.8)';ctx.shadowBlur=14*DPR;
+  ctx.fillText('Z E N D I N J O',cx,H*.08);
+  ctx.font=`300 ${Math.round(S*.06)}px Consolas,monospace`;ctx.fillStyle='rgba(170,255,240,.9)';ctx.shadowColor='rgba(0,255,210,.8)';
+  ctx.fillText(hh+(d.getSeconds()%2?':':' ')+mm,cx,H*.94);
+  ctx.shadowBlur=0;
+  ctx.font=`${Math.round(S*.013)}px Consolas,monospace`;ctx.fillStyle='rgba(120,230,255,.55)';
+  ctx.textAlign='left';
+  const lines=['CEREBRO // MATRIX NIVÅ '+Math.round(CFG.matrix*100),'NODER '+nodes.length+' · SYNAPSER '+links.length,
+    ...dragons.slice(0,3).map(x=>'◆ '+x.T.name.toUpperCase()+' · ONLINE')];
+  lines.forEach((l,i)=>ctx.fillText(l,S*.03,H*.06+i*S*.02));
+}
+
+/* ---------- Løkke ---------- */
+let last=0,T0=performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  if(now-last<1000/CFG.fps-1)return;
+  const dt=Math.min(.1,(now-last)/1000);last=now;
+  const t=(now-T0)/1000;
+  camYaw=Math.sin(t*.05*CFG.speed)*.35;
+  stepRain(dt);
+  ctx.globalCompositeOperation='source-over';
+  ctx.drawImage(rain,0,0,W,H);
+  // vignett + dybde
+  const v=ctx.createRadialGradient(cx,cy,S*.1,cx,cy,Math.max(W,H)*.75);
+  v.addColorStop(0,'rgba(0,20,30,.15)');v.addColorStop(1,'rgba(0,0,0,.85)');
+  ctx.fillStyle=v;ctx.fillRect(0,0,W,H);
+  if(CFG.grid)drawGrid(t);
+  for(const d of dragons)stepDragon(d,t);
+  // tegn drager bak hjernen først (z>0), så hjernen, så de foran
+  const back=dragons.filter(d=>d.hist[0]&&d.hist[0].z>0),front=dragons.filter(d=>!back.includes(d));
+  back.forEach(d=>drawDragon(d,t));
+  drawBrain(t);
+  front.forEach(d=>drawDragon(d,t));
+  drawHUD(t);
+}
+resize();initBrain();initDragons();
+// forhåndsfyll halene
+for(let k=0;k<80;k++)for(const d of dragons){stepDragon(d,(k-80)/30);}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Akkani – levende bakgrunn</title>
+<meta name="claude:search" content="An animated fantasy card-game style background: two glowing collectible cards with ornate gold frames, the gold moon Ahu and the shadow moon Ori, float beside two moons orbiting each other, with rising golden sparks, twinkling stars and a warm tavern-like glow. Open it full screen or use it as a live desktop wallpaper.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  /* VOICE: mystical, warm, ambient
+     IDEA: a collectible fantasy card table at night
+     PICTURE: two gold-framed moon cards around an orbiting eclipse
+     COLOUR and TYPE: indigo night, ember gold, ice rim; Cinzel
+     LAYOUT: full-bleed canvas, cards left and right, orbit centre */
+  html,body{margin:0;height:100%;background:#0a0824;overflow:hidden}
+  canvas{display:block;width:100vw;height:100vh}
+  #hint{position:fixed;left:16px;bottom:14px;font:13px/1.4 system-ui,sans-serif;color:#c9cce0;opacity:.75;transition:opacity 1s;user-select:none}
+  #hint.hide{opacity:0}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Animert fantasy-kortbord: gullmånen Ahu og skyggemånen Ori som glødende kort, to måner i bane og gylne gnister"></canvas>
+<div id="hint">Dobbeltklikk for fullskjerm · AKKANI</div>
+<script>
+{
+const c=document.getElementById('c'),x=c.getContext('2d');
+const T=matchMedia('(prefers-reduced-motion: reduce)').matches?40:12;
+const FONT="'Cinzel', Georgia, 'Times New Roman', serif";
+let W,H,S,stars=[],sparks=[],bg;
+function rnd(s){return function(){s=(s*16807)%2147483647;return (s-1)/2147483646}}
+function resize(w,h){
+  const dpr=w?1:Math.min(devicePixelRatio||1,2);
+  W=c.width=w||Math.round(innerWidth*dpr);H=c.height=h||Math.round(innerHeight*dpr);S=H>W?W/1080:Math.min(W/1920,H/1080);
+  const r=rnd(11);stars=[];
+  const n=Math.round(300*W*H/(1920*1080));
+  for(let i=0;i<n;i++)stars.push([r()*W,r()*H*.8,[0.7,0.9,1.1,1.4,1.8,2.4][Math.floor(r()*6)]*S*1.2,90+r()*150,r()*6.283,1+Math.floor(r()*3)]);
+  sparks=[];for(let i=0;i<140;i++)sparks.push({x:r(),ph:r(),k:1+Math.floor(r()*2),sz:(1+r()*2.6)*S,sw:r()*6.283,amp:(10+r()*40)*S,hue:r()<.8?'255,200,110':'160,220,255'});
+  bg=document.createElement('canvas');bg.width=W;bg.height=H;const b=bg.getContext('2d');
+  const g=b.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0a0824');g.addColorStop(.7,'#1a1040');g.addColorStop(1,'#2a1428');b.fillStyle=g;b.fillRect(0,0,W,H);
+  const haze=(cx,cy,rad,col,a)=>{const h=b.createRadialGradient(cx,cy,0,cx,cy,rad);h.addColorStop(0,`rgba(${col},${a})`);h.addColorStop(1,`rgba(${col},0)`);b.fillStyle=h;b.fillRect(0,0,W,H)};
+  haze(.5*W,1.05*H,1000*S,'255,150,60',.30);   // warm hearth glow from below
+  haze(.15*W,.2*H,900*S,'127,211,255',.10);haze(.85*W,.25*H,900*S,'232,184,74',.10);
+  // table edge: a carved wooden rim along the bottom
+  const tb=b.createLinearGradient(0,H*.86,0,H);tb.addColorStop(0,'rgba(60,32,18,0)');tb.addColorStop(.35,'rgba(70,38,20,.85)');tb.addColorStop(1,'rgba(30,14,8,1)');
+  b.fillStyle=tb;b.fillRect(0,H*.86,W,H*.14);
+  b.strokeStyle='rgba(232,184,74,.35)';b.lineWidth=2*S;b.beginPath();b.moveTo(0,H*.905);b.lineTo(W,H*.905);b.stroke();
+  // vignette
+  const v=b.createRadialGradient(W/2,H/2,Math.min(W,H)*.35,W/2,H/2,Math.max(W,H)*.75);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.6)');b.fillStyle=v;b.fillRect(0,0,W,H);
+}
+function rr(px,py,w,h,r){x.beginPath();x.moveTo(px+r,py);x.arcTo(px+w,py,px+w,py+h,r);x.arcTo(px+w,py+h,px,py+h,r);x.arcTo(px,py+h,px,py,r);x.arcTo(px,py,px+w,py,r);x.closePath()}
+function moon(px,py,r,body,rim,glow,ga){
+  const g=x.createRadialGradient(px,py,0,px,py,r*2.2);g.addColorStop(0,`rgba(${glow},${ga})`);g.addColorStop(1,`rgba(${glow},0)`);
+  x.fillStyle=g;x.beginPath();x.arc(px,py,r*2.2,0,7);x.fill();
+  const bf=x.createRadialGradient(px-r*.35,py-r*.35,r*.1,px,py,r);
+  if(body==='gold'){bf.addColorStop(0,'#ffe9a8');bf.addColorStop(1,'#d9a032')}else{bf.addColorStop(0,'#1d1a38');bf.addColorStop(1,'#040310')}
+  x.fillStyle=bf;x.beginPath();x.arc(px,py,r,0,7);x.fill();
+  if(rim){x.strokeStyle=rim;x.lineWidth=r*.04;x.stroke()}
+}
+function card(cx,cy,w,t,o){
+  const h=w*1.4, bob=Math.sin(2*Math.PI*t+o.ph)*12*S, tilt=Math.sin(2*Math.PI*t+o.ph+1)*0.035;
+  const pulse=.5+.5*Math.sin(2*Math.PI*2*t+o.ph);
+  x.save();x.translate(cx,cy+bob);x.rotate(tilt);
+  // aura
+  x.shadowColor=`rgba(${o.glow},${.55+.35*pulse})`;x.shadowBlur=(40+30*pulse)*S;
+  rr(-w/2,-h/2,w,h,w*.07);x.fillStyle='#120d26';x.fill();x.shadowBlur=0;
+  // gold frame
+  const fg=x.createLinearGradient(-w/2,-h/2,w/2,h/2);fg.addColorStop(0,'#fff0b8');fg.addColorStop(.3,'#d9a032');fg.addColorStop(.55,'#8a5a14');fg.addColorStop(.8,'#e8b84a');fg.addColorStop(1,'#fff0b8');
+  x.strokeStyle=fg;x.lineWidth=w*.045;rr(-w/2,-h/2,w,h,w*.07);x.stroke();
+  x.lineWidth=w*.012;rr(-w/2+w*.06,-h/2+w*.06,w-w*.12,h-w*.12,w*.045);x.stroke();
+  // art window (arched)
+  const aw=w*.74,ah=h*.46,ax=-aw/2,ay=-h/2+h*.1;
+  x.save();x.beginPath();x.moveTo(ax,ay+ah);x.lineTo(ax,ay+aw*.32);x.quadraticCurveTo(0,ay-aw*.18,ax+aw,ay+aw*.32);x.lineTo(ax+aw,ay+ah);x.closePath();
+  const ag=x.createLinearGradient(0,ay,0,ay+ah);ag.addColorStop(0,o.sky[0]);ag.addColorStop(1,o.sky[1]);x.fillStyle=ag;x.fill();x.clip();
+  for(let i=0;i<14;i++){const sx=ax+((i*53)%97)/97*aw,sy=ay+((i*37)%89)/89*ah*.8,a=.4+.4*Math.sin(2*Math.PI*(1+i%2)*t+i);x.fillStyle=`rgba(255,255,255,${a})`;x.beginPath();x.arc(sx,sy,1.6*S,0,7);x.fill()}
+  moon(0,ay+ah*.55,aw*.26*(1+.04*pulse),o.body,o.rim,o.glow,.6);
+  x.restore();
+  x.strokeStyle=fg;x.lineWidth=w*.02;x.beginPath();x.moveTo(ax,ay+ah);x.lineTo(ax,ay+aw*.32);x.quadraticCurveTo(0,ay-aw*.18,ax+aw,ay+aw*.32);x.lineTo(ax+aw,ay+ah);x.closePath();x.stroke();
+  // name ribbon
+  const ry=ay+ah+h*.02,rh=h*.1;
+  x.beginPath();x.moveTo(-w*.5,ry);x.lineTo(w*.5,ry);x.lineTo(w*.44,ry+rh/2);x.lineTo(w*.5,ry+rh);x.lineTo(-w*.5,ry+rh);x.lineTo(-w*.44,ry+rh/2);x.closePath();
+  const rg=x.createLinearGradient(0,ry,0,ry+rh);rg.addColorStop(0,o.ribbon[0]);rg.addColorStop(1,o.ribbon[1]);x.fillStyle=rg;x.fill();x.strokeStyle=fg;x.lineWidth=w*.012;x.stroke();
+  x.fillStyle='#fff6dc';x.font=`800 ${w*.1}px ${FONT}`;x.textAlign='center';x.textBaseline='middle';x.fillText(o.name,0,ry+rh/2+w*.005);
+  // text box
+  x.fillStyle='rgba(232,184,74,.12)';rr(-w*.36,ry+rh+h*.03,w*.72,h*.17,w*.03);x.fill();
+  x.fillStyle='#e9dcc0';x.font=`600 ${w*.058}px ${FONT}`;x.fillText(o.line1,0,ry+rh+h*.085);x.fillText(o.line2,0,ry+rh+h*.155);
+  // gem
+  const gx=-w*.38,gy=-h*.43,gr=w*.1;
+  x.beginPath();for(let i=0;i<6;i++){const a=Math.PI/6+i*Math.PI/3;x.lineTo(gx+gr*Math.cos(a),gy+gr*Math.sin(a))}x.closePath();
+  const gg=x.createRadialGradient(gx-gr*.3,gy-gr*.3,gr*.1,gx,gy,gr);gg.addColorStop(0,'#ffffff');gg.addColorStop(.4,o.gem);gg.addColorStop(1,'#1a1030');x.fillStyle=gg;x.fill();x.strokeStyle=fg;x.lineWidth=w*.014;x.stroke();
+  // shine sweep
+  x.save();rr(-w/2,-h/2,w,h,w*.07);x.clip();const sp=((t*2+o.ph/6.283)%1)*2-0.5;
+  const sh=x.createLinearGradient(-w+sp*w*2,-h/2,sp*w*2,h/2);sh.addColorStop(0,'rgba(255,255,255,0)');sh.addColorStop(.5,'rgba(255,245,210,.16)');sh.addColorStop(1,'rgba(255,255,255,0)');
+  x.fillStyle=sh;x.fillRect(-w/2,-h/2,w,h);x.restore();
+  x.restore();
+}
+function draw(sec){
+  const t=(sec%T)/T;
+  x.drawImage(bg,0,0);
+  for(const [sx,sy,r,a,ph,k] of stars){x.fillStyle=`rgba(255,255,255,${(a/255)*(0.5+0.5*Math.sin(2*Math.PI*k*t+ph))})`;x.beginPath();x.arc(sx,sy,r,0,7);x.fill()}
+  const portrait=H>W;
+  // orbit
+  const CX=.5*W,CY=portrait?.22*H:.4*H,RX=(portrait?.28:.12)*W,RY=.05*H,R=95*S*(portrait?1.4:1);
+  const p=.5+.5*Math.sin(2*Math.PI*2*t),rd=(14+6*p)*S;
+  x.fillStyle=`rgba(255,255,255,${(60+80*p)/255})`;x.beginPath();x.arc(CX,CY,rd,0,7);x.fill();
+  const th=2*Math.PI*t;
+  [[th,'gold',null,'255,205,110',.55],[th+Math.PI,'dark','#c9cce0','127,211,255',.25]]
+    .map(([a,...r])=>[Math.sin(a),CX+RX*Math.cos(a),CY+RY*Math.sin(a),...r]).sort((a,b)=>a[0]-b[0])
+    .forEach(([z,px,py,body,rim,gl,ga])=>moon(px,py,R*(1+.12*z),body,rim,gl,ga));
+  // title
+  x.save();x.textAlign='center';x.textBaseline='middle';x.font=`800 ${(portrait?90:72)*S}px ${FONT}`;
+  x.shadowColor='rgba(255,190,90,.8)';x.shadowBlur=(18+14*p)*S;
+  const tg=x.createLinearGradient(0,CY+RY+R*1.2,0,CY+RY+R*1.2+100*S);tg.addColorStop(0,'#fff0b8');tg.addColorStop(1,'#d9a032');x.fillStyle=tg;
+  const TY=CY+RY+R*1.2+60*S;x.fillText('AKKANI',CX,TY);x.shadowBlur=0;
+  x.font=`600 ${24*S}px ${FONT}`;x.fillStyle='rgba(233,220,192,.85)';x.fillText('Balansen mellom lys og skygge',CX,TY+(portrait?70:58)*S);x.restore();
+  // cards
+  const cw=(portrait?.36*W:300*S), cy=portrait?.68*H:.47*H;
+  const ahu={name:'AHU',line1:'Gullmånen',line2:'Synger om ild',body:'gold',rim:null,glow:'255,190,80',sky:['#3a2160','#a8562a'],ribbon:['#b9781e','#6b3d0c'],gem:'#ffcc55',ph:0};
+  const ori={name:'ORI',line1:'Skyggemånen',line2:'Nynner i natten',body:'dark',rim:'#c9cce0',glow:'127,211,255',sky:['#0b1640','#2c4f7a'],ribbon:['#3d4f8a','#1a2148'],gem:'#7fd3ff',ph:Math.PI};
+  card(portrait?.27*W:.19*W,cy,cw,t,ahu);card(portrait?.73*W:.81*W,cy,cw,t,ori);
+  // branding: TENNETH emblem on top, makers on the table rim
+  x.save();x.textAlign='center';x.textBaseline='middle';
+  const by=(portrait?.06:.075)*H, bw=(portrait?300:260)*S;
+  x.font=`800 ${(portrait?44:34)*S}px ${FONT}`;try{x.letterSpacing=`${10*S}px`}catch(e){}
+  const eg=x.createLinearGradient(0,by-20*S,0,by+20*S);eg.addColorStop(0,'#fff0b8');eg.addColorStop(1,'#d9a032');
+  x.shadowColor='rgba(255,190,90,.6)';x.shadowBlur=(10+8*p)*S;x.fillStyle=eg;x.fillText('TENNETH',W/2+5*S,by);x.shadowBlur=0;
+  x.strokeStyle='rgba(232,184,74,.6)';x.lineWidth=1.5*S;
+  for(const d of [-1,1]){x.beginPath();x.moveTo(W/2+d*bw*.76,by);x.lineTo(W/2+d*bw*1.15,by);x.stroke();
+    const dx=W/2+d*bw*.67;x.fillStyle='#e8b84a';x.beginPath();x.moveTo(dx,by-7*S);x.lineTo(dx+6*S,by);x.lineTo(dx,by+7*S);x.lineTo(dx-6*S,by);x.closePath();x.fill()}
+  try{x.letterSpacing=`${3*S}px`}catch(e){}
+  x.font=`600 ${(portrait?30:24)*S}px ${FONT}`;x.fillStyle='rgba(240,215,160,.92)';
+  x.fillText('NintendoMagicxZ  \u2726  Nintendia',W/2,H*.95);
+  try{x.letterSpacing='0px'}catch(e){}
+  x.restore();
+  // sparks rising from the hearth
+  x.globalCompositeOperation='lighter';
+  for(const s of sparks){const f=(s.k*t+s.ph)%1;const py=H*(1.02-f*1.1),px=s.x*W+Math.sin(2*Math.PI*s.k*t+s.sw)*s.amp;
+    const a=Math.sin(Math.PI*f)*.9;const g=x.createRadialGradient(px,py,0,px,py,s.sz*4);g.addColorStop(0,`rgba(${s.hue},${a})`);g.addColorStop(1,`rgba(${s.hue},0)`);
+    x.fillStyle=g;x.beginPath();x.arc(px,py,s.sz*4,0,7);x.fill()}
+  x.globalCompositeOperation='source-over';
+}
+window.renderAt=(sec,w,h)=>{if(w&&(w!==W||h!==H))resize(w,h);draw(sec)};
+if(!new URLSearchParams(location.search).has('capture')){
+  addEventListener('resize',()=>resize());resize();
+  const loop=ms=>{draw(ms/1000);requestAnimationFrame(loop)};requestAnimationFrame(loop);
+  addEventListener('dblclick',()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})});
+  setTimeout(()=>document.getElementById('hint').classList.add('hide'),4000);
+}else{document.getElementById('hint').remove();resize(1920,1080)}
+}
+</script>
+</body>
+</html>
