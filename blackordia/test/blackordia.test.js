@@ -168,7 +168,7 @@ test('kodelås stopper alt unntatt sletting, og album har egen kode', async t =>
   await a.cmd('album', { bilde: PHOTO }); assert.equal(discord.calls.at(-1).body.data.custom_id, 'alb:ny');
   const shown = await a.modal('alb:ny', 'albumkode'); assert.equal(shown.files.length, 1); assert.deepEqual(shown.attachments, [{ id: 0, filename: 'bilde-1.jpg' }]);
   await a.modal('alb:vis', 'feilkode'); assert.match([...discord.live.values()].at(-1).content, /Feil kode/);
-  assert.match((await a.click(shown, 'albslett', '0')).content, /tomt/);
+  assert.match((await a.click(shown, 'albslett', shown.components[0].components[0].options[0].value)).content, /tomt/);
   for (let k = 0; k < 6; k++) await a.modal('pin:cmd', 'feil' + k); assert.match((await a.modal('pin:cmd', 'hemmelig')).content, /For mange/);
   u.openUntil = 0; assert.match((await a.cmd('slett')).content, /kan ikke angres/);
 });

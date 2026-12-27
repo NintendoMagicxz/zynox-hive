@@ -1,5 +1,5 @@
 // Selve programmet: hver Discord-bruker får sin egen meldingsklient. Meldinger leses bare når brukeren trykker Vis.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Client } from '../lib/client.js';
 import { showId, newVault, openVault } from '../lib/crypto.js';
 import { Nearby, findPlaces } from './nearby.js';
@@ -9,6 +9,7 @@ import { locTitle, mapFile, mapLink, readPoint } from './location.js';
 import { PRIVATE, THEMES, batches, btn, colorOf, input, linkBtn, nameOf, none, photoFile, plain, row, say, ttlName, userError } from './ui.js';
 
 const TOKEN_LIFE = 14 * 60e3, OPEN_FOR = 3 * 60e3, ALBUM_FOR = 5 * 60e3, DAY = 864e5, MAX_USERS = 500, MAX_ALBUM = 10, TRIES = 5;
+const picKey = p => createHash('sha256').update(p).digest('base64url').slice(0, 22);
 const STATUS = { wait: 'venter', sent: 'sendt', read: 'lest', failed: 'ikke sendt' };
 const INTRO = 'Du får en Blackordia-ID, så andre kan nå deg uten å vite hvem du er på Discord.\n\n**Dette er ikke helt privat.** Det du skriver og leser går gjennom Discord, og både Discord og den som driver Blackordia kan lese det. Ikke bruk det til hemmeligheter.';
 const HELP = `**Meldinger**
@@ -30,16 +31,18 @@ const AGAIN = new Set(['delpos', 'svar', 'skriv', 'n.kom', 'albslett', 'n.kvalg'
 export class Blackordia {
   // api: se gateway.js. relay(req) -> svar fra meldingstjeneren. stores: se store.js. owners: Discord-ID-er som ser rapporter
   constructor({ api, relay, stores, owners = [], fetch: get = fetch, log = console.error }) {
-    Object.assign(this, { api, relay, stores, owners: new Set(owners), fetch: get, log, app: null, users: new Map(), making: new Map() });
+    Object.assign(this, { api, relay, stores, owners: new Set(owners), fetch: get, log, app: null, users: new Map(), making: new Map(), damaged: new Set(), erasing: new Map() });
     this.nearby = new Nearby(this);
   }
 
   async load() {
     for (const uid of await this.stores.list()) {
       const kv = this.stores.open(uid);
-      if (!await kv.get('data')) { await kv.clear(); continue; } // opprettelsen ble avbrutt
-      const client = new Client(this.relay, kv);
-      try { await client.unlock(this.stores.code(uid)); this.adopt(uid, client); } catch (e) { this.log('En bruker kunne ikke lastes: ' + e.message); }
+      try {
+        if (!await kv.get('data')) { await kv.clear(); continue; } // opprettelsen ble avbrutt
+        const client = new Client(this.relay, kv);
+        await client.unlock(this.stores.code(uid)); this.adopt(uid, client);
+      } catch (e) { this.damaged.add(uid); this.log('En bruker kunne ikke lastes: ' + e.message); }
     }
     await this.nearby.load();
   }
@@ -54,14 +57,16 @@ export class Blackordia {
   create(uid) {
     if (this.users.has(uid)) return this.users.get(uid);
     if (!this.making.has(uid)) this.making.set(uid, (async () => {
+      await this.erasing.get(uid)?.catch(() => {}); // ellers sletter nødbryteren den nye ID-en også
       if (this.users.size >= MAX_USERS) throw userError('Blackordia er full.');
-      const client = new Client(this.relay, this.stores.open(uid));
+      const kv = this.stores.open(uid), client = new Client(this.relay, kv);
+      if (this.damaged.delete(uid)) await kv.aside(); // filene som ikke kunne leses, overskrives ikke
       await client.create('', this.stores.code(uid));
       const u = this.adopt(uid, client); await client.save(); return u;
     })().finally(() => this.making.delete(uid)));
     return this.making.get(uid);
   }
-  async stop() { clearInterval(this.timer); for (const u of this.users.values()) u.client.run++; await Promise.all([...this.users.values()].map(u => u.client.saving)); await this.nearby.saving.catch(() => {}); }
+  async stop() { clearInterval(this.timer); for (const u of this.users.values()) u.client.run++; await Promise.allSettled([...this.users.values()].map(u => u.client.unsaved ? u.client.save() : u.client.saving)); await this.nearby.saving.catch(() => {}); }
   startClock() { this.timer = setInterval(() => this.tick(), 2000); }
   tick() {
     const now = Date.now();
@@ -69,6 +74,7 @@ export class Blackordia {
       if (!u.client.s) continue;
       const d = u.client.s.discord;
       if (d.autoDays && now - d.last > d.autoDays * DAY) { this.erase(u).catch(e => this.log('Automatisk sletting feilet: ' + e.message)); continue; }
+      if (u.client.unsaved) this.log('Kunne ikke lagre for en bruker. Prøver igjen. Er disken full?');
       u.client.tick(); this.queue(u, () => this.sweep(u));
       if (u.album?.until < now) u.album = null;
       if (u.quietUntil && u.quietUntil < now) { u.quietUntil = 0; this.notify(u); }
@@ -110,7 +116,7 @@ export class Blackordia {
   async sweep(u, all = false) {
     const d = u.client.s.discord, now = Date.now(), due = d.del.filter(x => all || x.at <= now);
     for (const x of due) {
-      try { await this.api('DELETE', x.path); } catch (e) { if (!(e.status >= 400 && e.status < 500) && now - x.at < DAY) continue; } // prøves igjen
+      try { await this.api('DELETE', x.path); } catch (e) { if ((e.status === 429 || !(e.status >= 400 && e.status < 500)) && now - x.at < DAY) continue; } // prøves igjen
       d.del = d.del.filter(y => y !== x);
     }
     if (due.length && !all) await u.client.save();
@@ -181,7 +187,8 @@ export class Blackordia {
     if (act === 'albslett') {
       await this.reply(i, 6);
       if (!u.album) throw userError('Albumet er låst igjen. Åpne det på nytt.');
-      u.album.pics.splice(Number(i.data.values[0]), 1); await client.albumSave(u.album);
+      const at = u.album.pics.findIndex(p => picKey(p) === i.data.values[0].split(':')[1]); // en gammel visning kan ha andre numre
+      if (at >= 0) { u.album.pics.splice(at, 1); await client.albumSave(u.album); }
       return this.showAlbum(i, u);
     }
     const c = s.contacts[peer];
@@ -208,7 +215,7 @@ export class Blackordia {
   async contact(u, value) {
     const s = u.client.s, id = value.replace(/[\s-]/g, '');
     if (!/^\d{12}$/.test(id)) {
-      const hits = Object.values(s.contacts).filter(c => nameOf(c).toLowerCase() === value.trim().toLowerCase());
+      const hits = Object.values(s.contacts).filter(c => c.status === 'ok' && nameOf(c).toLowerCase() === value.trim().toLowerCase());
       if (hits.length !== 1) throw userError(hits.length ? 'Flere kontakter heter det. Velg fra listen.' : 'Fant ikke kontakten. Skriv en ID på 12 sifre eller velg fra listen.');
       return hits[0];
     }
@@ -365,13 +372,17 @@ export class Blackordia {
   showAlbum(i, u) {
     const { pics } = u.album;
     if (!pics.length) return this.edit(i, say('Albumet er tomt. Legg til bilder med `/blackordia album` og et vedlegg.'));
-    const menu = { type: 3, custom_id: 'albslett', placeholder: 'Slett et bilde', options: pics.map((_, n) => ({ label: `Bilde ${n + 1}`, value: String(n) })) };
+    const menu = { type: 3, custom_id: 'albslett', placeholder: 'Slett et bilde', options: pics.map((p, n) => ({ label: `Bilde ${n + 1}`, value: `${n}:${picKey(p)}` })) };
     return this.edit(i, say(`${pics.length} av ${MAX_ALBUM} bilder. Vises i 5 minutter.`, row(menu)), pics.map((p, n) => photoFile(p, `bilde-${n + 1}.jpg`)));
   }
 
   // Nødbryteren
   async erase(u) {
     if (!this.users.delete(u.uid)) return true;
+    const job = this.eraseData(u); this.erasing.set(u.uid, job);
+    try { return await job; } finally { this.erasing.delete(u.uid); }
+  }
+  async eraseData(u) {
     const d = u.client.s.discord;
     await u.work;
     d.del.push(...Object.values(d.notes).map(id => ({ at: 0, path: `/channels/${d.channel}/messages/${id}` })));

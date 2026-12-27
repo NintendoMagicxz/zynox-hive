@@ -29,7 +29,10 @@ export class Client extends EventTarget {
   async lock() { this.run++; await this.saving; this.s = this.key = null; this.online = false; this.emit(); }
   save() {
     const { s, key, run } = this;
-    return this.saving = this.saving.then(async () => { if (s && this.killed !== run) await this.kv.set('data', await C.lockData(key, s)); });
+    // En feil skal verken stoppe de neste lagringene eller programmet. tick() prøver igjen.
+    const job = this.saving.catch(() => {}).then(async () => { if (s && this.killed !== run) { await this.kv.set('data', await C.lockData(key, s)); this.unsaved = false; } });
+    job.catch(() => { this.unsaved = true; });
+    return this.saving = job;
   }
   async kill() {
     const me = this.s.me;
@@ -137,6 +140,7 @@ export class Client extends EventTarget {
   }
   tick() { // sletter utløpte meldinger
     const s = this.s; if (!s) return;
+    if (this.unsaved) { this.unsaved = false; this.save(); }
     const left = s.msgs.filter(m => !(m.exp <= Date.now()));
     if (left.length !== s.msgs.length) { s.msgs = left; this.save(); this.emit(); }
   }
